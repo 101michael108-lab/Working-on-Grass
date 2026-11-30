@@ -4,7 +4,10 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { getSiteImages } from "@/lib/site-images";
-import { listPublicCollection } from "@/lib/firestore-rest";
+import { getProducts } from "@/lib/products";
+import { courseUrl, formatCourseDates, isCourse, upcomingCourses } from "@/lib/courses";
+import { getUnitPrice } from "@/lib/pricing";
+import { formatRand } from "@/lib/utils";
 import type { Product } from "@/lib/types";
 import ProductCard from "@/components/shop/ProductCard";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
@@ -30,11 +33,14 @@ const WA_CONSULT =
 // after hydration + a Firestore round-trip — the LCP image did not exist in the
 // initial HTML at all. Reading both collections here ships real markup instead.
 export default async function Home() {
-  const [siteImages, featured] = await Promise.all([
-    getSiteImages(),
-    // Mirrors the old client query: orderBy("name"), limit(3).
-    listPublicCollection<Product>("products", { pageSize: 3, orderBy: "name" }),
-  ]);
+  const [siteImages, products] = await Promise.all([getSiteImages(), getProducts()]);
+
+  // Courses are kept out of the catalogue row: they are not books or
+  // instruments, and the band below gives the next one far better billing than
+  // a product card would. Without this the February course would simply take
+  // the first of the three slots, being first alphabetically.
+  const featured: Product[] = products.filter((p) => !isCourse(p)).slice(0, 3);
+  const nextCourse: Product | undefined = upcomingCourses(products)[0];
 
   const heroImage = siteImages.find((image) => image.id === "hero") ?? null;
   const aboutImage = siteImages.find((image) => image.id === "about-frits") ?? null;
@@ -117,6 +123,45 @@ export default async function Home() {
           ))}
         </Container>
       </section>
+
+      {/* ── NEXT COURSE ──────────────────────────────────────── */}
+      {nextCourse && (
+        <section className="border-b border-line bg-cream">
+          <Container className="py-[clamp(34px,4vw,52px)]">
+            <Link
+              href={courseUrl(nextCourse)}
+              className="grid grid-cols-[1fr_auto] items-center gap-7 rounded-[4px] border border-gold-border bg-gold-bg px-[clamp(20px,3vw,34px)] py-[clamp(22px,3vw,30px)] no-underline transition-colors hover:border-gold max-[740px]:grid-cols-1 max-[740px]:gap-4"
+            >
+              <div className="min-w-0">
+                <Eyebrow>Next course</Eyebrow>
+                <h2 className="m-0 mt-2.5 font-headline text-[clamp(22px,2.6vw,30px)] font-medium leading-[1.18] tracking-[-0.015em] text-ink">
+                  {nextCourse.name}
+                </h2>
+                <p className="m-0 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14.5px] text-body">
+                  <span className="font-semibold text-gold-text">
+                    {formatCourseDates(nextCourse.course)}
+                  </span>
+                  {nextCourse.course?.venue && (
+                    <>
+                      <span aria-hidden className="h-[13px] w-px bg-gold-border" />
+                      <span>
+                        {nextCourse.course.location
+                          ? `${nextCourse.course.venue}, ${nextCourse.course.location}`
+                          : nextCourse.course.venue}
+                      </span>
+                    </>
+                  )}
+                  <span aria-hidden className="h-[13px] w-px bg-gold-border" />
+                  <span>{formatRand(getUnitPrice(nextCourse))} per person</span>
+                </p>
+              </div>
+              <span className={`${ctaPrimary} max-[740px]:w-full`}>
+                Course details <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </span>
+            </Link>
+          </Container>
+        </section>
+      )}
 
       {/* ── FROM THE SHOP ────────────────────────────────────── */}
       <Container className="pb-10 pt-[clamp(56px,7vw,90px)]">

@@ -15,6 +15,7 @@ import type { SiteSettings } from "@/lib/types";
 import { ShieldCheck, User } from "lucide-react";
 import { cn, formatRand } from "@/lib/utils";
 import { calculateOrderShipping } from "@/lib/shipping";
+import { isCourse, parseLines } from "@/lib/courses";
 import { getSalePrice, getUnitPrice } from "@/lib/pricing";
 import { toGaItem, track, countFunnelStep } from "@/lib/analytics";
 import { Container } from "@/components/redesign/ui";
@@ -30,6 +31,9 @@ const formSchema = z
     postalCode: z.string().min(4, "Postal code is required"),
     country: z.string().min(2, "Country is required"),
     vatNumber: z.string().optional(),
+    // Required-ness depends on how many course seats are in the cart, which the
+    // schema cannot see. Checked in onSubmit instead.
+    attendeeNames: z.string().optional(),
     billingSameAsShipping: z.boolean().default(true),
     billingFirstName: z.string().optional(),
     billingLastName: z.string().optional(),
@@ -106,6 +110,15 @@ export default function CheckoutPage() {
 
   const globalShippingFee = settings?.shippingFee ?? 150;
   const shippingFee = calculateOrderShipping(cartItems, globalShippingFee);
+
+  // Nothing in this cart gets posted anywhere, so asking for a "delivery
+  // address" reads as a mistake. The fields stay — a VAT invoice wants an
+  // address on it — but they are labelled for what they are actually for.
+  const hasPhysicalItems = cartItems.some((item) => !item.product.isDigital);
+  const courseSeats = cartItems.reduce(
+    (sum, item) => (isCourse(item.product) ? sum + item.quantity : sum),
+    0
+  );
   const subtotal = cartItems.reduce((sum, item) => sum + getUnitPrice(item.product) * item.quantity, 0);
   const savings = cartItems.reduce((sum, item) => sum + (Number(item.product.price) - getUnitPrice(item.product)) * item.quantity, 0);
   const total = subtotal + shippingFee;
@@ -119,6 +132,7 @@ export default function CheckoutPage() {
       lastName: user?.displayName?.split(" ")[1] || "",
       phone: "", address: "", city: "", postalCode: "", country: "South Africa",
       vatNumber: "",
+      attendeeNames: "",
       billingSameAsShipping: true,
       billingFirstName: "", billingLastName: "", billingAddress: "", billingCity: "", billingPostalCode: "", billingCountry: "",
       agreeToTerms: false,
@@ -168,6 +182,24 @@ export default function CheckoutPage() {
   }, []);
 
   async function onSubmit(values: Values) {
+    // A multi-seat booking without the names leaves the owner chasing them by
+    // email before they can print certificates, so it is caught here rather
+    // than discovered in February.
+    const attendeeNames = parseLines(values.attendeeNames);
+    if (courseSeats > 1 && attendeeNames.length < courseSeats) {
+      form.setError("attendeeNames", {
+        type: "manual",
+        message: `Please list all ${courseSeats} names, one per line.`,
+      });
+      toast({
+        variant: "destructive",
+        title: "Who is attending?",
+        description: `You have booked ${courseSeats} seats. We need a name for each one.`,
+      });
+      document.getElementById("attendeeNames")?.focus();
+      return;
+    }
+
     setIsProcessing(true);
 
     let effectiveUser = user;
@@ -214,6 +246,7 @@ export default function CheckoutPage() {
             vatNumber: values.vatNumber,
           },
           billingInfo,
+          ...(attendeeNames.length ? { attendeeNames: attendeeNames.join("\n") } : {}),
         }),
       });
 
@@ -307,24 +340,68 @@ export default function CheckoutPage() {
               </div>
             )}
 
-            <h2 className="m-0 mb-4 font-headline text-[19px] font-semibold text-ink">Contact &amp; delivery</h2>
+            <h2 className="m-0 mb-4 font-headline text-[19px] font-semibold text-ink">
+              {hasPhysicalItems ? "Contact & delivery" : "Contact & invoice details"}
+            </h2>
+            {!hasPhysicalItems && (
+              <p className="m-0 mb-4 text-[13px] leading-[1.55] text-body-soft">
+                Nothing in this order gets posted to you. We still need an address for your VAT
+                invoice.
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field form={form} name="firstName" label="First name" autoComplete="shipping given-name" />
               <Field form={form} name="lastName" label="Last name" autoComplete="shipping family-name" />
               <Field form={form} name="email" label="Email" type="email" placeholder="you@example.com" autoComplete="email" />
               <Field form={form} name="phone" label="Phone" type="tel" placeholder="+27 82 000 0000" autoComplete="tel" />
-              <Field form={form} name="address" label="Delivery address" placeholder="Street address" full autoComplete="shipping street-address" />
+              <Field
+                form={form}
+                name="address"
+                label={hasPhysicalItems ? "Delivery address" : "Invoice address"}
+                placeholder="Street address"
+                full
+                autoComplete="shipping street-address"
+              />
               <Field form={form} name="city" label="Town / city" autoComplete="shipping address-level2" />
               <Field form={form} name="postalCode" label="Postal code" autoComplete="shipping postal-code" inputMode="numeric" />
               <Field form={form} name="country" label="Country" full autoComplete="shipping country-name" />
               <Field form={form} name="vatNumber" label="VAT number" placeholder="e.g. 4123456789" optional full autoComplete="off" inputMode="numeric" />
             </div>
 
+            {/* Who is actually going on the course. The buyer often isn't. */}
+            {courseSeats > 0 && (
+              <>
+                <h2 className="m-0 mb-1.5 mt-8 font-headline text-[19px] font-semibold text-ink">
+                  Who is attending?
+                </h2>
+                <p className="m-0 mb-3 text-[13px] leading-[1.55] text-body-soft">
+                  {courseSeats > 1
+                    ? `One name per line — all ${courseSeats} of them. We print these on the certificates.`
+                    : "Leave this blank if the seat is for you. We print this name on the certificate."}
+                </p>
+                <label className="flex flex-col gap-1.5">
+                  <span className="sr-only">Attendee names</span>
+                  <textarea
+                    id="attendeeNames"
+                    rows={Math.min(Math.max(courseSeats, 2), 6)}
+                    placeholder={courseSeats > 1 ? "Thandi Mokoena\nJan van Wyk" : "Thandi Mokoena"}
+                    {...form.register("attendeeNames")}
+                    className="w-full resize-y rounded-[3px] border border-line-strong bg-cream-card px-3.5 py-2.5 font-body text-[14px] text-ink outline-none placeholder:text-body-faint focus:border-forest"
+                  />
+                  {form.formState.errors.attendeeNames && (
+                    <span className="text-[11.5px] text-destructive">
+                      {String(form.formState.errors.attendeeNames.message)}
+                    </span>
+                  )}
+                </label>
+              </>
+            )}
+
             {/* Billing */}
             <h2 className="m-0 mb-3 mt-8 font-headline text-[19px] font-semibold text-ink">Billing address</h2>
             <label className="flex cursor-pointer items-center gap-2.5 text-[13.5px] text-body">
               <input type="checkbox" {...form.register("billingSameAsShipping")} className="h-4 w-4 accent-[#2E4A34]" />
-              Billing address is the same as delivery
+              {hasPhysicalItems ? "Billing address is the same as delivery" : "Billing address is the same as above"}
             </label>
             {!sameBilling && (
               <div className="mt-4 grid grid-cols-1 gap-4 rounded-[3px] border border-line bg-cream-band/60 p-4 sm:grid-cols-2">

@@ -4,6 +4,7 @@ import { getAdminFirestore, getAdminAuth, hasAdminCredentials } from '@/lib/fire
 import { generatePayfastSignature } from '@/lib/payfast-signature';
 import { getPayfastPassphrase, isSandboxMerchantId } from '@/lib/payfast-config';
 import { calculateOrderShipping } from '@/lib/shipping';
+import { isCourse } from '@/lib/courses';
 import { getUnitPrice } from '@/lib/pricing';
 import { signInvoiceToken } from '@/lib/invoice-token';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -52,7 +53,12 @@ export async function POST(req: NextRequest) {
   }
 
   // 2. Parse + validate input.
-  let body: { items?: IncomingItem[]; shippingInfo?: Record<string, string>; billingInfo?: Record<string, string> };
+  let body: {
+    items?: IncomingItem[];
+    shippingInfo?: Record<string, string>;
+    billingInfo?: Record<string, string>;
+    attendeeNames?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -102,7 +108,7 @@ export async function POST(req: NextRequest) {
     const settings = settingsSnap.exists ? (settingsSnap.data() as SiteSettings) : null;
 
     // 3. Re-price every line from the authoritative products collection + check stock.
-    const lines: Array<{ productId: string; name: string; price: number; quantity: number; shippingFee?: number; isDigital?: boolean }> = [];
+    const lines: Array<{ productId: string; name: string; price: number; quantity: number; shippingFee?: number; isDigital?: boolean; isCourse?: boolean }> = [];
     for (const item of items) {
       const snap = await db.collection('products').doc(item.productId).get();
       if (!snap.exists) {
@@ -123,8 +129,14 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
-      lines.push({ productId: item.productId, name: p.name, price, quantity: item.quantity, shippingFee: p.shippingFee, isDigital: p.isDigital });
+      lines.push({ productId: item.productId, name: p.name, price, quantity: item.quantity, shippingFee: p.shippingFee, isDigital: p.isDigital, isCourse: isCourse(p) });
     }
+
+    // Only kept when the order actually contains a seat, so a book order can
+    // never carry a stray block of text typed into a field never meant for it.
+    const attendeeNames = lines.some((l) => l.isCourse)
+      ? String(body.attendeeNames ?? '').trim().slice(0, 2000)
+      : '';
 
     const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
     const globalShippingFee = settings?.shippingFee ?? 150;
@@ -168,6 +180,7 @@ export async function POST(req: NextRequest) {
       shippingFee: shipping,
       shippingInfo,
       ...(billingInfo ? { billingInfo } : {}),
+      ...(attendeeNames ? { attendeeNames } : {}),
       ...(isLive ? {} : { isTest: true }),
       items: lines.map((l) => ({ productId: l.productId, name: l.name, quantity: l.quantity, price: l.price })),
     });

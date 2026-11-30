@@ -25,6 +25,48 @@ export type EnabledSections = {
   calibrationNote?: boolean;      // Warning / calibration alert
 };
 
+/**
+ * The extra facts a training course needs and a book does not.
+ *
+ * Courses are ordinary `products` in the `Training` category rather than a
+ * collection of their own, which is what lets a booking reuse the whole
+ * checkout: server-side re-pricing, PayFast, the numbered VAT invoice, the
+ * confirmation email and the `[SALES]` alert all work unchanged. `stock` is
+ * the seat count, so the existing atomic decrement in the ITN is also the
+ * thing that stops a course being oversold.
+ */
+export type CourseDetails = {
+  /** ISO `YYYY-MM-DD`. Drives sorting, the Event schema and "upcoming" vs past. */
+  startDate: string;
+  /** ISO `YYYY-MM-DD`. Omit for a single-day course. */
+  endDate?: string;
+  /** Overrides the derived range when the dates need words (e.g. "Two Saturdays in March"). */
+  dateLabel?: string;
+  /** Where it runs, e.g. "ALUT training farm". */
+  venue?: string;
+  /** Town, used for the Event schema's address and shown under the venue. */
+  location?: string;
+  presenter?: string;
+  /**
+   * What the fee covers, one per line. Worth filling in: "are meals included"
+   * is the question a three-day course on a farm gets asked most.
+   */
+  included?: string[];
+  /** What the fee does not cover, one per line. */
+  excluded?: string[];
+  /** e.g. "Certificate of attendance awarded to all participants". */
+  certificate?: string;
+  /**
+   * What the course actually consists of, in order.
+   *
+   * The single thing that makes a course page read as a course rather than as
+   * a product listing: a buyer deciding on three days away from the farm wants
+   * to know what those three days hold. Free-form so it can be a day-by-day
+   * timetable or a list of themes.
+   */
+  programme?: Array<{ title: string; detail?: string }>;
+};
+
 export type Product = {
   id: string;
   name: string;
@@ -36,6 +78,11 @@ export type Product = {
   shippingFee?: number;
   /** Digital product (e.g. PDF, online course) — never charged shipping. */
   isDigital?: boolean;
+  /**
+   * Present on training courses. Its `startDate` is what makes a product a
+   * bookable course rather than a thing in a box — see `src/lib/courses.ts`.
+   */
+  course?: CourseDetails;
   description: string;      // Short description / tagline (shown in header)
   longDescription?: string; // Full editorial body text
   category: string;
@@ -107,6 +154,15 @@ export type Order = {
     country: string;
   };
   items: OrderItem[];
+  /**
+   * Who is actually attending, when the order contains a course seat.
+   *
+   * The buyer and the attendee are routinely different people — a farm books
+   * three seats under one name — and the certificates are promised per person,
+   * so the names have to be captured at the point of sale rather than chased
+   * by email afterwards.
+   */
+  attendeeNames?: string;
   /**
    * A rehearsal, not a sale: placed while the store was in sandbox mode, or
    * marked as one by hand afterwards. Excluded from every figure the owner

@@ -6,7 +6,8 @@ import Image from "next/image";
 import { getFieldNoteBySlug, getPublishedFieldNotes, formatNoteDate, readingMinutes } from "@/lib/field-notes";
 import { getAdminFirestore } from "@/lib/firebase-admin";
 import type { Product } from "@/lib/types";
-import { formatRand, productUrl } from "@/lib/utils";
+import { formatRand } from "@/lib/utils";
+import { productPageUrl } from "@/lib/courses";
 import { getSalePrice, getUnitPrice } from "@/lib/pricing";
 import { Container } from "@/components/redesign/ui";
 import { FieldNoteBody } from "@/components/field-notes/field-note-body";
@@ -152,7 +153,7 @@ export default async function FieldNoteArticle({ params }: { params: Promise<{ s
 
           {product && (
             <div className="my-10 flex flex-wrap items-center gap-5 rounded-[4px] border border-line bg-cream-card p-5">
-              <Link href={productUrl(product)} className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-line bg-white no-underline">
+              <Link href={productPageUrl(product)} className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-line bg-white no-underline">
                 {product.images?.[0] ? <Image src={product.images[0]} alt={product.name} fill sizes="96px" className="object-contain p-2" /> : null}
               </Link>
               <div className="min-w-[180px] flex-1">
@@ -169,7 +170,7 @@ export default async function FieldNoteArticle({ params }: { params: Promise<{ s
                   <span className="font-body text-[16px] font-bold text-ink">{formatRand(product.price)}</span>
                 )}
               </div>
-              <Link href={productUrl(product)} className="whitespace-nowrap rounded-[3px] bg-forest px-5 py-3 text-[13.5px] font-semibold text-ondark-bright no-underline hover:bg-forest-dark">View product</Link>
+              <Link href={productPageUrl(product)} className="whitespace-nowrap rounded-[3px] bg-forest px-5 py-3 text-[13.5px] font-semibold text-ondark-bright no-underline hover:bg-forest-dark">View product</Link>
             </div>
           )}
 

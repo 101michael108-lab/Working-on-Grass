@@ -136,6 +136,11 @@ interface OrderConfirmationPayload {
    * fetched from its `path` URL at send time.
    */
   extraAttachments?: Array<{ filename: string; path: string }>;
+  /**
+   * Who is attending, when the order contains course seats. Internal only —
+   * the buyer already knows who they booked for.
+   */
+  attendeeNames?: string;
 }
 
 interface StatusUpdatePayload {
@@ -402,6 +407,12 @@ export async function sendAdminOrderNotification(payload: OrderConfirmationPaylo
               </td>
             </tr>
           </table>
+
+          ${payload.attendeeNames ? `
+          <div style="border: 1px solid #1a3a1a; background-color: #f4f8f4; padding: 16px 20px; margin-bottom: 30px;">
+            <h3 style="font-size: 12px; text-transform: uppercase; color: #1a3a1a; margin: 0 0 8px 0; letter-spacing: 1px;">Attending</h3>
+            <div style="white-space: pre-wrap; font-weight: bold;">${escapeHtml(payload.attendeeNames)}</div>
+          </div>` : ''}
 
           <h3 style="font-size: 12px; text-transform: uppercase; color: #999; margin-bottom: 10px; letter-spacing: 1px;">Ordered Items</h3>
           <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">

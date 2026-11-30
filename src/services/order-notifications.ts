@@ -154,6 +154,14 @@ export async function ensureOrderNotifications(opts: {
     fromEmail,
   };
 
+  // Only on course orders, and only to the owners: the attendee list is what
+  // the certificates get printed from, so it has to arrive with the sale
+  // rather than be chased afterwards.
+  const attendeeNames =
+    typeof order.attendeeNames === 'string' && order.attendeeNames.trim()
+      ? order.attendeeNames.trim()
+      : undefined;
+
   // Queued in parallel and caught separately. The sales notification is the one
   // the business cannot do without, so nothing about the customer receipt —
   // a mistyped address, an attachment URL that no longer resolves — is allowed
@@ -177,7 +185,12 @@ export async function ensureOrderNotifications(opts: {
     attemptQueue('admin notification', () =>
       // Replying to the sales alert answers the buyer directly.
       sendAdminOrderNotification(
-        { ...shared, to: adminRecipients, ...(customerTo ? { replyTo: customerTo } : {}) },
+        {
+          ...shared,
+          to: adminRecipients,
+          ...(customerTo ? { replyTo: customerTo } : {}),
+          ...(attendeeNames ? { attendeeNames } : {}),
+        },
         db
       )
     ),

@@ -23,6 +23,7 @@ import { UserAvatar } from "@/components/user-avatar";
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/consulting", label: "Consulting" },
+  { href: "/training", label: "Training" },
   { href: "/shop", label: "Shop" },
   { href: "/seeds", label: "Seeds" },
   { href: "/grassPro", label: "GrassPro" },

@@ -39,8 +39,16 @@ export default function TermsPage() {
             <p className="m-0">If you are not satisfied with your purchase, please contact us within 14 days of receipt. Custom seed mixtures and digital products (online courses) are generally non-refundable unless defective.</p>
           </section>
 
+          <section id="course-bookings" className="scroll-mt-24 space-y-3">
+            <h2 className="m-0 font-headline text-[22px] font-semibold text-ink">6. Course bookings</h2>
+            <p className="m-0">A seat on a training course is confirmed only once payment has cleared and you have received a confirmation email from us. Seats are limited and are allocated in the order payments are received.</p>
+            <p className="m-0">Course fees are quoted per person and include VAT. What the fee covers is listed on each course page; anything not listed there — including travel to the venue — is for your own account.</p>
+            <p className="m-0">If you cannot attend, please tell us in writing at frits@workingongrass.co.za as early as you can. Cancellations more than 30 days before the start date are refunded in full, less a R250 administration fee. Cancellations between 14 and 30 days before the start date are refunded at 50%. We cannot refund cancellations within 14 days of the start date, but you are welcome to send someone else in your place at no extra cost — just let us know their name beforehand so we can prepare their certificate.</p>
+            <p className="m-0">If we postpone or cancel a course for any reason, you may move your booking to the new dates or take a full refund, whichever you prefer. We are not liable for travel or accommodation costs you have already incurred, so please book those with that in mind.</p>
+          </section>
+
           <section className="space-y-3">
-            <h2 className="m-0 font-headline text-[22px] font-semibold text-ink">6. Governing law</h2>
+            <h2 className="m-0 font-headline text-[22px] font-semibold text-ink">7. Governing law</h2>
             <p className="m-0">These terms and conditions are governed by and construed in accordance with the laws of South Africa, and you irrevocably submit to the exclusive jurisdiction of the courts in that jurisdiction.</p>
           </section>
         </div>

@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ShoppingCart } from 'lucide-react';
 import { useCart } from '@/context/cart-context';
 import type { Product } from '@/lib/types';
-import { formatRand, productUrl } from '@/lib/utils';
+import { formatRand } from '@/lib/utils';
+import { productPageUrl } from '@/lib/courses';
 import { getDiscountPercent, getSalePrice } from '@/lib/pricing';
 
 // First plain-text paragraph — skip bullet lines.
@@ -23,7 +24,7 @@ function getTeaser(description: string): string {
 export default function ProductCard({ product }: { product: Product }) {
   const { addToCart } = useCart();
   const isOutOfStock = (product.stock ?? 0) <= 0;
-  const url = productUrl(product);
+  const url = productPageUrl(product);
   const img = product.images?.[0];
   const teaser = getTeaser(product.description);
   const salePrice = getSalePrice(product);

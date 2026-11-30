@@ -4,7 +4,7 @@
  * `mail` or lead collections directly.
  */
 export async function submitInquiry(
-  kind: 'contact' | 'consultation',
+  kind: 'contact' | 'consultation' | 'course',
   entry: Record<string, unknown>
 ): Promise<void> {
   const res = await fetch('/api/inquiry', {
