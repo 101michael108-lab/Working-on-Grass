@@ -41,7 +41,7 @@ export function Logo({ variant = 'onDark', eyebrow = true, className }: LogoProp
           Working on Grass
         </span>
         {eyebrow && (
-          <span className="mt-1 font-body text-[9px] font-semibold uppercase tracking-[0.2em] text-gold">
+          <span className="mt-1 font-body text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">
             Veld &amp; Pasture · Est. 2008
           </span>
         )}

@@ -51,14 +51,14 @@ export default {
           DEFAULT: '#4A544D',
           soft: '#55605A',
           mute: '#6B7268',
-          faint: '#8C9484',
+          faint: '#6F776A',  /* was #8C9484 — 3.09:1 on cream-card, below AA */
         },
         ondark: {
           DEFAULT: '#EDE9DD',
           bright: '#F7F4EC',
           soft: '#BFC6BA',
           mute: '#9BA79B',
-          faint: '#7E8C7F',
+          faint: '#96A397',  /* was #7E8C7F — 4.05:1 on forest-bark, below AA */
           sage: '#A7B5A6',
         },
         stock: {
@@ -156,10 +156,17 @@ export default {
             height: '0',
           },
         },
+        /* A very slow push on the hero photograph. Long and shallow enough
+           that it reads as the air moving rather than as an effect. */
+        'slow-zoom': {
+          from: { transform: 'scale(1)' },
+          to: { transform: 'scale(1.07)' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+        'slow-zoom': 'slow-zoom 28s ease-out forwards',
       },
     },
   },
