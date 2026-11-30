@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ShoppingCart } from 'lucide-react';
 import { useCart } from '@/context/cart-context';
 import type { Product } from '@/lib/types';
-import { formatRand, productUrl } from '@/lib/utils';
+import { formatRand } from '@/lib/utils';
+import { productPageUrl } from '@/lib/courses';
 import { getDiscountPercent, getSalePrice } from '@/lib/pricing';
 
 // First plain-text paragraph — skip bullet lines.
@@ -23,7 +24,7 @@ function getTeaser(description: string): string {
 export default function ProductCard({ product }: { product: Product }) {
   const { addToCart } = useCart();
   const isOutOfStock = (product.stock ?? 0) <= 0;
-  const url = productUrl(product);
+  const url = productPageUrl(product);
   const img = product.images?.[0];
   const teaser = getTeaser(product.description);
   const salePrice = getSalePrice(product);
@@ -36,42 +37,42 @@ export default function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <div className="group relative flex flex-col border border-line bg-cream-card shadow-lifted transition-[box-shadow,border-color] duration-200 animate-wog-fade hover:border-line-strong hover:shadow-lifted-lg">
+    <div className="group relative flex flex-col border border-line max-[520px]:flex-row max-[520px]:items-stretch bg-cream-card shadow-lifted transition-[box-shadow,border-color] duration-200 animate-wog-fade hover:border-line-strong hover:shadow-lifted-lg">
       {/* Image (whole card is clickable via the stretched title link) */}
       <div
-        className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-line ${img ? 'bg-white shadow-sunken' : 'bg-cream-band'}`}
+        className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-line max-[520px]:aspect-auto max-[520px]:w-[118px] max-[520px]:shrink-0 max-[520px]:border-b-0 max-[520px]:border-r ${img ? 'bg-white shadow-sunken' : 'bg-cream-band'}`}
       >
         {img && (
           <Image
             src={img}
             alt={product.name}
             fill
-            sizes="(min-width:940px) 33vw, (min-width:640px) 50vw, 100vw"
-            className={`object-contain p-5 ${isOutOfStock ? 'opacity-60 grayscale' : ''}`}
+            sizes="(max-width:520px) 118px, (min-width:940px) 33vw, (min-width:640px) 50vw, 100vw"
+            className={`object-contain p-5 max-[520px]:p-2.5 ${isOutOfStock ? 'opacity-60 grayscale' : ''}`}
           />
         )}
         {isOutOfStock ? (
-          <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[10px] font-bold uppercase tracking-[0.08em] text-gold-text">
+          <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
             Sold out
           </span>
         ) : product.isDigital ? (
-          <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[10px] font-bold uppercase tracking-[0.08em] text-gold-text">
+          <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
             Digital
           </span>
         ) : null}
         {salePrice !== null && (
-          <span className="absolute left-3 top-3 z-[1] rounded-[2px] border border-sale-border bg-sale-bg px-2 py-[3px] font-body text-[10px] font-bold uppercase tracking-[0.08em] text-sale">
+          <span className="absolute left-3 top-3 z-[1] rounded-[2px] border border-sale-border bg-sale-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-sale">
             {getDiscountPercent(product)}% off
           </span>
         )}
       </div>
 
       {/* Body */}
-      <div className="flex flex-grow flex-col p-5">
-        <span className="mb-2 font-body text-[10.5px] font-semibold uppercase tracking-[0.14em] text-body-faint">
+      <div className="flex min-w-0 flex-grow flex-col p-5 max-[520px]:p-3.5">
+        <span className="mb-2 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-body-faint">
           {product.category}
         </span>
-        <h3 className="mb-2 font-headline text-[20px] font-semibold leading-tight text-ink">
+        <h3 className="mb-2 font-headline text-[20px] font-semibold leading-tight text-ink max-[520px]:mb-1.5 max-[520px]:text-[16px]">
           <Link
             href={url}
             prefetch={false}
@@ -81,30 +82,30 @@ export default function ProductCard({ product }: { product: Product }) {
           </Link>
         </h3>
         {teaser && (
-          <p className="mb-5 line-clamp-3 text-[13.5px] leading-[1.55] text-body-soft">{teaser}</p>
+          <p className="mb-5 line-clamp-3 text-[13px] leading-[1.55] text-body-soft max-[520px]:hidden">{teaser}</p>
         )}
         {/* mt-auto, not flex-grow on the teaser: a stretched line-clamp box shows a cut-off 4th line. */}
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-cream-line pt-4">
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-cream-line pt-4 max-[520px]:pt-2.5">
           <div className="flex min-w-0 flex-col">
             {salePrice !== null ? (
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="sr-only">Sale price</span>
-                <span className="font-body text-[19px] font-bold leading-none text-sale">{formatRand(salePrice)}</span>
+                <span className="font-body text-[20px] font-bold leading-none text-sale">{formatRand(salePrice)}</span>
                 <span className="sr-only">, regular price</span>
                 <s className="font-body text-[13px] font-medium leading-none text-body-faint">{formatRand(product.price)}</s>
               </span>
             ) : (
-              <span className="font-body text-[19px] font-bold leading-none text-ink">{formatRand(product.price)}</span>
+              <span className="font-body text-[20px] font-bold leading-none text-ink">{formatRand(product.price)}</span>
             )}
             {product.price > 0 && (
-              <span className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-body-faint">Incl. VAT</span>
+              <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-body-faint">Incl. VAT</span>
             )}
           </div>
           <button
             type="button"
             onClick={handleAdd}
             disabled={isOutOfStock}
-            className="relative z-[1] inline-flex items-center gap-1.5 rounded-[3px] bg-forest px-4 py-2.5 font-body text-[13px] font-semibold text-ondark-bright transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="relative z-[1] inline-flex min-h-[44px] items-center gap-1.5 rounded-[3px] bg-forest px-4 py-2.5 font-body text-[13px] font-semibold text-ondark-bright transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ShoppingCart className="h-[15px] w-[15px]" strokeWidth={1.8} />
             {isOutOfStock ? 'Sold out' : 'Add'}

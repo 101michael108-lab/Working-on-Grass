@@ -1,8 +1,9 @@
 import { MetadataRoute } from 'next';
 import { initializeFirebase } from '@/firebase';
 import { collection, getDocs } from 'firebase/firestore';
-import { slugify } from '@/lib/utils';
+import { productPageUrl } from '@/lib/courses';
 import { getPublishedFieldNotes } from '@/lib/field-notes';
+import type { Product } from '@/lib/types';
 
 // Rebuild hourly rather than once per deploy, so new products and Field Notes
 // appear without waiting for the next release.
@@ -16,8 +17,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let productEntries: MetadataRoute.Sitemap = [];
   try {
     const productsSnapshot = await getDocs(collection(firestore, 'products'));
+    // Courses live under /training, not /shop. Listing the /shop URL here
+    // would put a permanent redirect in the sitemap.
     productEntries = productsSnapshot.docs.map((doc) => ({
-      url: `${baseUrl}/shop/${slugify(doc.data().name ?? '')}--${doc.id}`,
+      url: `${baseUrl}${productPageUrl({ ...doc.data(), id: doc.id } as Product)}`,
       lastModified: new Date(),
       changeFrequency: 'weekly',
       priority: 0.7,
@@ -69,6 +72,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${baseUrl}/shop`,
       lastModified: new Date(),
       changeFrequency: 'daily',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/training`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
       priority: 0.9,
     },
     {

@@ -150,6 +150,54 @@ export async function POST(req: NextRequest) {
           ['Property size', propertySize && `${propertySize} ha`],
         ],
       });
+    } else if (kind === 'course') {
+      // Course reservations and waiting-list requests. These write to
+      // contactFormEntries like any other lead so they appear in the admin
+      // Inquiries page the owners already watch, rather than in a collection
+      // nothing displays.
+      const email = str(entry.email, 300);
+      const phone = str(entry.phone, 100);
+      const courseName = str(entry.courseName, 200) || 'Training course';
+      const isWaitingList = entry.waitingList === true;
+      const message = str(entry.message, 4000);
+      const paymentMethod = str(entry.paymentMethod, 120);
+
+      // Clamp rather than reject: a silly number in a free-text field should
+      // never cost the business a lead it could have phoned about.
+      const seatsNumber = Math.floor(Number(entry.seats));
+      const seats = Number.isFinite(seatsNumber) && seatsNumber > 0 ? Math.min(seatsNumber, 99) : 1;
+
+      const service = `${isWaitingList ? 'Waiting list' : 'Course reservation'}: ${courseName}`;
+
+      await db.collection('contactFormEntries').add({
+        name,
+        email,
+        phone,
+        serviceInterestedIn: service,
+        courseName,
+        seats,
+        paymentMethod: isWaitingList ? '' : paymentMethod,
+        waitingList: isWaitingList,
+        message,
+        submissionDate: FieldValue.serverTimestamp(),
+      });
+
+      await queueInquiryEmails({
+        db,
+        adminTo,
+        emailMeta,
+        name,
+        email,
+        service,
+        message,
+        details: [
+          ['Course', courseName],
+          ['Seats wanted', String(seats)],
+          ['Paying by', isWaitingList ? 'Waiting list — no payment yet' : paymentMethod],
+          ['Phone', phone],
+          ['Email', email],
+        ],
+      });
     } else {
       // contact + seed both write to contactFormEntries
       const email = str(entry.email, 300);

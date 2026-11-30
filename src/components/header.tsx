@@ -23,6 +23,7 @@ import { UserAvatar } from "@/components/user-avatar";
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/consulting", label: "Consulting" },
+  { href: "/training", label: "Training" },
   { href: "/shop", label: "Shop" },
   { href: "/seeds", label: "Seeds" },
   { href: "/grassPro", label: "GrassPro" },
@@ -63,7 +64,7 @@ export function Header() {
         <Logo variant="onDark" />
 
         {/* Desktop nav */}
-        <nav className="hidden items-center gap-[14px] whitespace-nowrap text-[13.5px] font-medium min-[940px]:flex min-[1120px]:gap-[22px]">
+        <nav className="hidden items-center gap-[14px] whitespace-nowrap text-[13px] font-medium min-[940px]:flex min-[1120px]:gap-[22px]">
           {desktopNavLinks.map((link) => (
             <Link
               key={link.href}
@@ -81,18 +82,23 @@ export function Header() {
 
         {/* Right cluster */}
         <div className="flex items-center gap-3.5">
+          {/* The padding is the tap target, and the negative margin gives it
+              back to the layout: a bare 21px icon is half the 44px a thumb
+              needs, and this is the control that leads to the money. */}
           <Link
             href="/cart"
             prefetch={false}
             aria-label="Shopping cart"
-            className="relative flex items-center text-[#EDEFE8] transition-opacity hover:opacity-80"
+            className="-m-3 flex items-center p-3 text-[#EDEFE8] transition-opacity hover:opacity-80"
           >
-            <ShoppingCart className="h-[21px] w-[21px]" strokeWidth={1.6} />
-            {cartItemCount > 0 && (
-              <span className="absolute -right-2.5 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-forest-dark">
-                {cartItemCount}
-              </span>
-            )}
+            <span className="relative flex items-center">
+              <ShoppingCart className="h-[21px] w-[21px]" strokeWidth={1.6} />
+              {cartItemCount > 0 && (
+                <span className="absolute -right-2.5 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-gold px-1 text-[11px] font-bold text-forest-dark">
+                  {cartItemCount}
+                </span>
+              )}
+            </span>
           </Link>
 
           {user ? (
@@ -136,7 +142,7 @@ export function Header() {
           <button
             onClick={() => setMenuOpen((o) => !o)}
             aria-label="Toggle menu"
-            className="flex items-center justify-center p-1 text-[#EDEFE8] min-[940px]:hidden"
+            className="-mr-2.5 flex items-center justify-center p-2.5 text-[#EDEFE8] min-[940px]:hidden"
           >
             {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" strokeWidth={1.8} />}
           </button>
@@ -153,7 +159,7 @@ export function Header() {
               prefetch={false}
               onClick={() => setMenuOpen(false)}
               className={cn(
-                "px-1.5 py-[11px] text-[15px] font-medium no-underline",
+                "px-1.5 py-[11px] text-[16px] font-medium no-underline",
                 i < navLinks.length - 1 && "border-b border-[rgba(237,239,232,0.1)]",
                 isActive(link.href) ? "text-[#EDEFE8]" : "text-ondark-sage"
               )}
@@ -164,7 +170,7 @@ export function Header() {
           {user ? (
             <button
               onClick={() => { setMenuOpen(false); handleSignOut(); }}
-              className="mt-3 rounded-[3px] border border-[rgba(237,239,232,0.25)] py-3 text-center text-[14px] font-semibold text-[#EDEFE8]"
+              className="mt-3 rounded-[3px] border border-[rgba(237,239,232,0.25)] py-3 text-center text-[13px] font-semibold text-[#EDEFE8]"
             >
               Log out
             </button>
@@ -172,10 +178,10 @@ export function Header() {
             // Nobody needs an account to buy, so the prominent button is the
             // highest-value action (a consultation), and log-in is secondary.
             <div className="mt-3 flex flex-col gap-2">
-              <Link href="/consulting#request" prefetch={false} onClick={() => setMenuOpen(false)} className="rounded-[3px] bg-gold py-3 text-center text-[14px] font-semibold text-forest-dark no-underline">
+              <Link href="/consulting#request" prefetch={false} onClick={() => setMenuOpen(false)} className="rounded-[3px] bg-gold py-3 text-center text-[13px] font-semibold text-forest-dark no-underline">
                 Request a consultation
               </Link>
-              <Link href="/login" prefetch={false} onClick={() => setMenuOpen(false)} className="rounded-[3px] border border-[rgba(237,239,232,0.25)] py-3 text-center text-[14px] font-semibold text-[#EDEFE8] no-underline">
+              <Link href="/login" prefetch={false} onClick={() => setMenuOpen(false)} className="rounded-[3px] border border-[rgba(237,239,232,0.25)] py-3 text-center text-[13px] font-semibold text-[#EDEFE8] no-underline">
                 Log in
               </Link>
             </div>

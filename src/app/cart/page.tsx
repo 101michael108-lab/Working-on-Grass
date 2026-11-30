@@ -8,7 +8,8 @@ import { useDoc, useFirestore, useMemoFirebase } from "@/firebase";
 import { doc } from "firebase/firestore";
 import type { SiteSettings } from "@/lib/types";
 import { calculateOrderShipping } from "@/lib/shipping";
-import { formatRand, productUrl } from "@/lib/utils";
+import { formatRand } from "@/lib/utils";
+import { productPageUrl } from "@/lib/courses";
 import { getSalePrice, getUnitPrice } from "@/lib/pricing";
 import { Minus, Plus, Trash2, ShieldCheck, Info } from "lucide-react";
 import { Container } from "@/components/redesign/ui";
@@ -95,7 +96,7 @@ export default function CartPage() {
               {cartItems.map(({ product, quantity }) => (
                 <div key={product.id} className="flex items-start gap-4 border-b border-line py-5 sm:items-center sm:gap-[18px]">
                   <Link
-                    href={productUrl(product)}
+                    href={productPageUrl(product)}
                     className="relative h-20 w-20 shrink-0 overflow-hidden rounded-[3px] border border-line bg-white no-underline"
                   >
                     {product.images?.[0] && (
@@ -107,7 +108,7 @@ export default function CartPage() {
                   <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:gap-[18px]">
                     <div className="min-w-0 flex-1">
                       <h3 className="m-0 mb-1 font-headline text-[17px] font-semibold leading-[1.25] text-ink">
-                        <Link href={productUrl(product)} className="text-ink no-underline hover:text-forest">{product.name}</Link>
+                        <Link href={productPageUrl(product)} className="text-ink no-underline hover:text-forest">{product.name}</Link>
                       </h3>
                       {getSalePrice(product) !== null ? (
                         <span className="text-[12.5px] text-body-faint">

@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { cn, formatRand } from '@/lib/utils';
 import { getDiscountPercent, getSalePrice } from '@/lib/pricing';
+import { TRAINING_CATEGORY, isCourse, parseLines } from '@/lib/courses';
 
 // ─── Zod Schema ────────────────────────────────────────────────────────────────
 
@@ -76,7 +77,26 @@ const formSchema = z.object({
   fieldUse: z.string().optional(),
   calibrationNote: z.string().optional(),
   targetAudience: z.string().optional(),
+
+  // Course fields. Flat here because the inputs are flat; assembled into the
+  // nested `course` map on save.
+  courseStartDate: z.string().optional(),
+  courseEndDate: z.string().optional(),
+  courseDateLabel: z.string().optional(),
+  courseVenue: z.string().optional(),
+  courseLocation: z.string().optional(),
+  coursePresenter: z.string().optional(),
+  courseCertificate: z.string().optional(),
+  courseIncluded: z.string().optional(),
+  courseExcluded: z.string().optional(),
+  courseProgramme: z.array(z.object({
+    title: z.string().min(1),
+    detail: z.string().optional(),
+  })).optional(),
 }).refine(
+  (v) => !(v.courseEndDate && v.courseStartDate) || v.courseEndDate >= v.courseStartDate,
+  { path: ['courseEndDate'], message: 'The last day cannot be before the first day' }
+).refine(
   (v) => v.salePrice === '' || v.salePrice == null || Number(v.salePrice) < Number(v.price),
   { path: ['salePrice'], message: 'Sale price must be lower than the regular price' }
 );
@@ -90,6 +110,7 @@ const productCategories = [
   "Books & Field Guides",
   "Seeds & Pasture Products",
   "Online Courses",
+  TRAINING_CATEGORY,
 ];
 
 type SectionKey = keyof EnabledSections;
@@ -226,6 +247,16 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
       fieldUse: product?.fieldUse ?? "",
       calibrationNote: product?.calibrationNote ?? "",
       targetAudience: product?.targetAudience ?? "",
+      courseStartDate: product?.course?.startDate ?? "",
+      courseEndDate: product?.course?.endDate ?? "",
+      courseDateLabel: product?.course?.dateLabel ?? "",
+      courseVenue: product?.course?.venue ?? "",
+      courseLocation: product?.course?.location ?? "",
+      coursePresenter: product?.course?.presenter ?? "",
+      courseCertificate: product?.course?.certificate ?? "",
+      courseIncluded: (product?.course?.included ?? []).join("\n"),
+      courseExcluded: (product?.course?.excluded ?? []).join("\n"),
+      courseProgramme: product?.course?.programme ?? [],
     },
   });
 
@@ -233,6 +264,8 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
     useFieldArray({ control: form.control, name: "specifications" });
   const { fields: featureFields, append: appendFeature, remove: removeFeature } =
     useFieldArray({ control: form.control, name: "features" });
+  const { fields: programmeFields, append: appendProgramme, remove: removeProgramme } =
+    useFieldArray({ control: form.control, name: "courseProgramme" });
 
   // Toggle a section: updates form value AND opens the accordion
   const handleSectionToggle = (key: SectionKey, enabled: boolean) => {
@@ -243,7 +276,13 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
   };
 
   async function onSubmit(values: FormValues) {
-    const { shippingFee: shippingFeeInput, salePrice: salePriceInput, ...rest } = values;
+    const {
+      shippingFee: shippingFeeInput,
+      salePrice: salePriceInput,
+      courseStartDate, courseEndDate, courseDateLabel, courseVenue, courseLocation,
+      coursePresenter, courseCertificate, courseIncluded, courseExcluded, courseProgramme,
+      ...rest
+    } = values;
     const productData: Record<string, unknown> = {
       ...rest,
       price: Number(values.price),
@@ -251,6 +290,31 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
       images,
       features: values.features?.map(f => f.text) ?? [],
     };
+
+    // Course details are only stored on a course. Switching a product out of
+    // the Training category removes them, so a book can never carry a stale
+    // venue and a set of dates that would put it back on /training.
+    if (isCourse({ category: values.category })) {
+      const course: Record<string, unknown> = { startDate: (courseStartDate ?? '').trim() };
+      if (courseEndDate?.trim()) course.endDate = courseEndDate.trim();
+      if (courseDateLabel?.trim()) course.dateLabel = courseDateLabel.trim();
+      if (courseVenue?.trim()) course.venue = courseVenue.trim();
+      if (courseLocation?.trim()) course.location = courseLocation.trim();
+      if (coursePresenter?.trim()) course.presenter = coursePresenter.trim();
+      if (courseCertificate?.trim()) course.certificate = courseCertificate.trim();
+      const included = parseLines(courseIncluded);
+      const excluded = parseLines(courseExcluded);
+      if (included.length) course.included = included;
+      if (excluded.length) course.excluded = excluded;
+      const programme = (courseProgramme ?? [])
+        .map((row) => ({ title: row.title.trim(), detail: (row.detail ?? '').trim() }))
+        .filter((row) => row.title)
+        .map((row) => (row.detail ? row : { title: row.title }));
+      if (programme.length) course.programme = programme;
+      productData.course = course;
+    } else if (product) {
+      productData.course = deleteField();
+    }
 
     if (salePriceInput !== '' && salePriceInput != null) {
       productData.salePrice = Number(salePriceInput);
@@ -337,6 +401,8 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
 
   const enabledSections = form.watch("enabledSections");
   const isDigital = form.watch("isDigital");
+  const watchedCategory = form.watch("category");
+  const showCourseFields = isCourse({ category: watchedCategory });
   const watchedPrice = form.watch("price");
   const watchedSalePrice = form.watch("salePrice");
   const salePreview = (() => {
@@ -494,6 +560,172 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
               </div>
             </CardContent>
           </Card>
+
+          {/* ── Course Details (Training category only) ──────────────── */}
+          {showCourseFields && (
+            <Card className="border-forest/40">
+              <CardContent className="space-y-4 pt-5">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                    Course Details
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Inventory above is the number of seats. Each booking takes one.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField name="courseStartDate" control={form.control} render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>First day</FormLabel>
+                      <FormControl><Input type="date" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField name="courseEndDate" control={form.control} render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Last day <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                      <FormControl><Input type="date" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+
+                <FormField name="courseDateLabel" control={form.control} render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Date wording override{" "}
+                      <span className="font-normal text-muted-foreground">(optional — only for dates a range cannot express)</span>
+                    </FormLabel>
+                    <FormControl><Input placeholder="e.g. Two Saturdays in March" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField name="courseVenue" control={form.control} render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Venue</FormLabel>
+                      <FormControl><Input placeholder="ALUT training farm" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField name="courseLocation" control={form.control} render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Town</FormLabel>
+                      <FormControl><Input placeholder="Modimolle" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+
+                <FormField name="coursePresenter" control={form.control} render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Presenter</FormLabel>
+                    <FormControl><Input placeholder="Frits van Oudtshoorn" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
+                <FormField name="courseCertificate" control={form.control} render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Certificate <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                    <FormControl><Input placeholder="Certificate of attendance awarded to all participants" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField name="courseIncluded" control={form.control} render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>What the fee covers</FormLabel>
+                      <FormControl>
+                        <Textarea rows={5} placeholder={"One per line, e.g.\nLunch and refreshments each day\nCourse notes and identification keys\nCertificate of attendance"} {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField name="courseExcluded" control={form.control} render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Not included</FormLabel>
+                      <FormControl>
+                        <Textarea rows={5} placeholder={"One per line, e.g.\nAccommodation\nTravel to the venue\nEvening meals"} {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Worth filling both in: &ldquo;are meals and accommodation included?&rdquo; is the
+                  question a multi-day course gets asked most, and an unanswered one costs bookings.
+                </p>
+
+                <div className="space-y-3 border-t pt-4">
+                  <div>
+                    <FormLabel>What the course covers</FormLabel>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Shown as a numbered outline. Use it as a day-by-day timetable
+                      (&ldquo;Day 1 &mdash; Sweetveld&rdquo;) or as a list of themes. This is the
+                      section that makes the page read as a course rather than a product.
+                    </p>
+                  </div>
+
+                  {programmeFields.map((row, index) => (
+                    <div key={row.id} className="flex items-start gap-2 rounded-md border p-3">
+                      <span className="pt-2 font-mono text-xs text-muted-foreground">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <div className="flex-1 space-y-2">
+                        <FormField
+                          name={`courseProgramme.${index}.title`}
+                          control={form.control}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormControl>
+                                <Input placeholder="Day 1 — Grass structure & the identification key" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          name={`courseProgramme.${index}.detail`}
+                          control={form.control}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormControl>
+                                <Textarea rows={2} placeholder="What happens (optional)" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeProgramme(index)}
+                        aria-label={`Remove item ${index + 1}`}
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => appendProgramme({ title: '', detail: '' })}
+                  >
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add an item
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* ── Short Description ────────────────────────────────────── */}
           <Card>

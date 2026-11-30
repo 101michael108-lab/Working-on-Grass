@@ -1,8 +1,9 @@
 import React from 'react';
 import { Metadata, ResolvingMetadata } from 'next';
 import ProductPageContent from './product-page-content';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { extractProductId, productUrl } from '@/lib/utils';
+import { courseUrl, isCourse } from '@/lib/courses';
 import { getGlobalShippingFee, getProduct, getProducts } from '@/lib/products';
 import type { Product } from '@/lib/types';
 import { getUnitPrice } from '@/lib/pricing';
@@ -67,6 +68,12 @@ export default async function ProductPage({ params }: Props) {
   if (!product) {
     return <ProductPageContent productId={docId} />;
   }
+
+  // A course has one home, and it is /training. Without this the same course
+  // would answer on two URLs — the catalogue one and the training one — which
+  // splits its search ranking and makes the shop layout render a booking as if
+  // it were something that gets posted to you.
+  if (isCourse(product)) redirect(courseUrl(product));
 
   const related: Product[] | undefined = allProducts.length
     ? allProducts.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 3)

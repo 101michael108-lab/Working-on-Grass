@@ -16,6 +16,7 @@
 import { initializeFirebase } from '@/firebase';
 import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
 import { productUrl } from '@/lib/utils';
+import { isCourse } from '@/lib/courses';
 import { getSalePrice } from '@/lib/pricing';
 import type { Product, Specification } from '@/lib/types';
 
@@ -60,6 +61,13 @@ function googleCategory(product: Product): string | null {
 }
 
 function buildItem(product: Product, globalShippingFee: number): string | null {
+  // Training courses are not goods. Every item in this feed carries a
+  // `g:shipping` block and a physical-product category, so submitting a
+  // three-day course here offers Google a seat at a farm as something that
+  // gets delivered — which is disapproved, and repeated disapprovals put the
+  // Merchant Center account itself at risk. Courses sell on /training instead.
+  if (isCourse(product)) return null;
+
   const image = product.images?.[0];
   if (!image || product.price == null) return null; // Google requires image + price
 
