@@ -27,10 +27,13 @@ const inputCls =
  * acknowledgment and the `[NEW LEAD]` alert go out on the existing path.
  */
 export function ReserveSeatForm({
+  courseId,
   courseName,
   isWaitingList = false,
   defaultSeats = 1,
 }: {
+  /** The product id, so the server can read the real dates and venue. */
+  courseId: string;
   courseName: string;
   isWaitingList?: boolean;
   defaultSeats?: number;
@@ -71,6 +74,7 @@ export function ReserveSeatForm({
         name: form.name,
         email: form.email,
         phone: form.phone,
+        courseId,
         courseName,
         seats: form.seats,
         paymentMethod: form.payment,

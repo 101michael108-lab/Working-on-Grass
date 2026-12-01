@@ -126,11 +126,27 @@ export type SeedCategory = {
   }[];
 };
 
+/**
+ * The course as it stood when the seat was bought: dates and venue are copied
+ * onto the order rather than looked up later, so a confirmation email, an
+ * invoice or a dispute months on shows what the customer actually booked even
+ * if the course was moved afterwards.
+ */
+export type CourseSnapshot = {
+  /** Human-readable, e.g. "16–18 February 2027". */
+  dates: string;
+  venue?: string;
+  location?: string;
+  presenter?: string;
+};
+
 export type OrderItem = {
   productId: string;
   name: string;
   quantity: number;
   price: number;
+  /** Present only on a seat for a training course. */
+  course?: CourseSnapshot;
 };
 
 export type Order = {

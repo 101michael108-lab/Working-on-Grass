@@ -112,7 +112,7 @@ export function CourseBooking({ course }: { course: Product }) {
           <>Tell us you want a seat and you&rsquo;ll be first to hear about a cancellation or the next course.</>
         ) : (
           <>
-            Secure card payment via PayFast. Your VAT invoice and joining instructions are emailed to
+            Secure card payment via PayFast. Your booking confirmation and VAT invoice are emailed to
             you as soon as payment clears.
           </>
         )}
@@ -140,6 +140,7 @@ export function CourseBooking({ course }: { course: Product }) {
               on submit: closing instantly would take the only acknowledgement
               the enquirer gets away with it. */}
           <ReserveSeatForm
+            courseId={course.id}
             courseName={course.name}
             isWaitingList={isSoldOut}
             defaultSeats={seats}

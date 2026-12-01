@@ -27,7 +27,7 @@ import {
 } from '@/services/email-service';
 import { resolveAdminRecipients, resolveReplyToEmail, resolveSenderEmail } from '@/lib/email-recipients';
 import { toDateish, type OrderEmailStatus } from '@/lib/mail-delivery';
-import type { SiteSettings } from '@/lib/types';
+import type { CourseSnapshot, SiteSettings } from '@/lib/types';
 
 /**
  * How long a claim is trusted before another notification may retry it. A claim
@@ -148,7 +148,8 @@ export async function ensureOrderNotifications(opts: {
     orderDate: new Date(),
     customerName,
     totalAmount: Number(order.totalAmount ?? 0),
-    items: (order.items ?? []) as Array<{ name: string; quantity: number; price: number }>,
+    // `course` is the snapshot taken at checkout; present on seats only.
+    items: (order.items ?? []) as Array<{ name: string; quantity: number; price: number; course?: CourseSnapshot }>,
     shippingInfo: order.shippingInfo,
     storeName: settings?.storeName,
     fromEmail,
@@ -178,6 +179,9 @@ export async function ensureOrderNotifications(opts: {
           invoiceUrl: opts.invoiceUrl,
           invoiceFileName: opts.invoiceFileName,
           extraAttachments: opts.extraAttachments,
+          // The buyer is often booking for other people; showing the names
+          // back lets them catch a typo before it is printed on a certificate.
+          ...(attendeeNames ? { attendeeNames } : {}),
         },
         db
       )

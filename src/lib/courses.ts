@@ -9,7 +9,7 @@
  * few places which assume "product = thing in a box" have to ask. They all ask
  * here rather than testing `category === 'Training'` on their own.
  */
-import type { CourseDetails, Product } from '@/lib/types';
+import type { CourseDetails, CourseSnapshot, Product } from '@/lib/types';
 import { slugify } from '@/lib/utils';
 
 /** The category that puts a product in the training section of the catalogue. */
@@ -218,4 +218,28 @@ export function parseLines(value: string | undefined | null): string[] {
     .split(/\r?\n/)
     .map((line) => line.replace(/^[-•*]\s*/, '').trim())
     .filter(Boolean);
+}
+
+/**
+ * What gets copied onto an order line when a seat is bought.
+ *
+ * Built without `undefined` values: the Admin SDK refuses to write a document
+ * containing one, which would fail the whole checkout over a course that simply
+ * has no presenter set.
+ */
+export function courseSnapshotOf(
+  product: Pick<Product, 'category' | 'course'>
+): CourseSnapshot | undefined {
+  if (!isCourse(product)) return undefined;
+  const c = product.course;
+  const snap: CourseSnapshot = { dates: formatCourseDates(c) || 'Dates to be confirmed' };
+  if (c?.venue?.trim()) snap.venue = c.venue.trim();
+  if (c?.location?.trim()) snap.location = c.location.trim();
+  if (c?.presenter?.trim()) snap.presenter = c.presenter.trim();
+  return snap;
+}
+
+/** "ALUT training farm, Modimolle", or whichever half exists. */
+export function courseWhere(c: { venue?: string; location?: string } | undefined | null): string {
+  return [c?.venue, c?.location].filter((v) => v && v.trim()).join(', ');
 }

@@ -1,8 +1,27 @@
 import type { Product } from '@/lib/types';
 import { isCourse } from '@/lib/courses';
 
-type ShippingProduct = Pick<Product, 'shippingFee' | 'isDigital'> &
+export type ShippingProduct = Pick<Product, 'shippingFee' | 'isDigital'> &
   Partial<Pick<Product, 'category' | 'course'>>;
+
+/**
+ * Exactly the product fields shipping depends on.
+ *
+ * The server prices from a trimmed copy of each product rather than the whole
+ * document, and that copy kept `isDigital` but dropped `category`. With the
+ * flag off, a course showed "Delivery: Free" in the cart — which passes the
+ * whole product — and was charged R150 at PayFast. Anything that does not hold
+ * a full product builds its shipping input here, so the fields shipping reads
+ * are listed in one place and a call site cannot leave one behind.
+ */
+export function shippingFieldsOf(product: ShippingProduct): ShippingProduct {
+  return {
+    shippingFee: product.shippingFee,
+    isDigital: product.isDigital,
+    category: product.category,
+    course: product.course,
+  };
+}
 
 /**
  * Nothing to post: a download, or a seat on a course.

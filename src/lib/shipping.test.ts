@@ -3,6 +3,7 @@ import {
   calculateOrderShipping,
   cartUsesProductShippingOverride,
   getProductShippingFee,
+  shippingFieldsOf,
 } from './shipping';
 
 describe('shipping', () => {
@@ -96,5 +97,40 @@ describe('courses are never shipped', () => {
 
   it('does not count a course as a custom shipping rate', () => {
     expect(cartUsesProductShippingOverride([{ product: course }], 150)).toBe(false);
+  });
+});
+
+describe('the server path prices a course the same as the cart', () => {
+  // create-order prices from a trimmed copy of each product. That copy used to
+  // keep isDigital and drop category, so with the flag off the cart said
+  // "Delivery: Free" and PayFast charged R150 more. These build the server's
+  // input exactly as create-order does.
+  const courseDoc = {
+    name: 'Advanced Grass Identification Course',
+    category: 'Training',
+    isDigital: false,
+    shippingFee: undefined,
+    course: { startDate: '2027-02-16' },
+  };
+
+  it('keeps the category when trimming a product for pricing', () => {
+    expect(shippingFieldsOf(courseDoc).category).toBe('Training');
+  });
+
+  it('charges no delivery on a course priced through the server path', () => {
+    const serverLine = { product: shippingFieldsOf(courseDoc) };
+    expect(calculateOrderShipping([serverLine], 150)).toBe(0);
+  });
+
+  it('agrees with the cart, which passes the whole product', () => {
+    const cart = calculateOrderShipping([{ product: courseDoc }], 150);
+    const server = calculateOrderShipping([{ product: shippingFieldsOf(courseDoc) }], 150);
+    expect(server).toBe(cart);
+  });
+
+  it('would have charged delivery with the old hand-picked subset', () => {
+    // The shape create-order used to build. Kept as a record of the bug.
+    const oldServerLine = { product: { shippingFee: courseDoc.shippingFee, isDigital: courseDoc.isDigital } };
+    expect(calculateOrderShipping([oldServerLine], 150)).toBe(150);
   });
 });

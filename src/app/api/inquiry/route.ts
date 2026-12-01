@@ -4,10 +4,12 @@ import { getAdminFirestore, hasAdminCredentials } from '@/lib/firebase-admin';
 import {
   sendInquiryAcknowledgmentEmail,
   sendAdminInquiryNotification,
+  sendCourseReservationAcknowledgmentEmail,
 } from '@/services/email-service';
+import { courseSnapshotOf, courseWhere } from '@/lib/courses';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import type { SiteSettings } from '@/lib/types';
-import { resolveAdminRecipients, resolveSenderEmail } from '@/lib/email-recipients';
+import type { CourseSnapshot, Product, SiteSettings } from '@/lib/types';
+import { resolveAdminRecipients, resolveReplyToEmail, resolveSenderEmail } from '@/lib/email-recipients';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +23,13 @@ type InquiryEmailInput = {
   service: string;
   message: string;
   details: Array<[string, string | undefined]>;
+  /** Where a reply to the acknowledgment should go — the business, not the sending domain. */
+  replyTo?: string;
+  /**
+   * Replaces the generic acknowledgment. Course reservations send their own,
+   * which repeats back the course, dates and seats.
+   */
+  acknowledge?: () => Promise<unknown>;
 };
 
 /**
@@ -41,6 +50,8 @@ async function queueInquiryEmails({
   service,
   message,
   details,
+  replyTo,
+  acknowledge,
 }: InquiryEmailInput): Promise<void> {
   const attempts: Array<Promise<unknown>> = [
     sendAdminInquiryNotification(
@@ -52,8 +63,10 @@ async function queueInquiryEmails({
   ];
 
   if (email) {
+    const send = acknowledge
+      ?? (() => sendInquiryAcknowledgmentEmail({ to: email, customerName: name, service, replyTo, ...emailMeta }, db));
     attempts.push(
-      sendInquiryAcknowledgmentEmail({ to: email, customerName: name, service, ...emailMeta }, db).catch((e) => {
+      send().catch((e) => {
         console.error('Inquiry: customer acknowledgment could not be queued:', e);
       })
     );
@@ -156,6 +169,7 @@ export async function POST(req: NextRequest) {
         db,
         adminTo,
         emailMeta,
+        replyTo: resolveReplyToEmail(settings),
         name,
         email,
         service: serviceType,
@@ -174,8 +188,27 @@ export async function POST(req: NextRequest) {
       // nothing displays.
       const email = str(entry.email, 300);
       const phone = str(entry.phone, 100);
-      const courseName = str(entry.courseName, 200) || 'Training course';
       const isWaitingList = entry.waitingList === true;
+
+      // The course's name, dates and venue are read from the product here,
+      // not taken from the browser. They go into an email that tells someone
+      // where to be and when, so they have to be the real ones.
+      const courseId = str(entry.courseId, 100);
+      let course: CourseSnapshot | undefined;
+      let courseName = str(entry.courseName, 200) || 'Training course';
+      if (courseId) {
+        try {
+          const snap = await db.collection('products').doc(courseId).get();
+          if (snap.exists) {
+            const product = snap.data() as Product;
+            course = courseSnapshotOf(product);
+            if (course && product.name) courseName = product.name;
+          }
+        } catch (e) {
+          // A failed lookup costs the dates in the email, never the lead.
+          console.error('Inquiry: course lookup failed; sending without dates:', e);
+        }
+      }
       const message = str(entry.message, 4000);
       const paymentMethod = str(entry.paymentMethod, 120);
 
@@ -192,6 +225,8 @@ export async function POST(req: NextRequest) {
         phone,
         serviceInterestedIn: service,
         courseName,
+        ...(courseId ? { courseId } : {}),
+        ...(course ? { courseDates: course.dates } : {}),
         seats,
         paymentMethod: isWaitingList ? '' : paymentMethod,
         waitingList: isWaitingList,
@@ -203,12 +238,30 @@ export async function POST(req: NextRequest) {
         db,
         adminTo,
         emailMeta,
+        replyTo: resolveReplyToEmail(settings),
         name,
         email,
         service,
         message,
+        acknowledge: () =>
+          sendCourseReservationAcknowledgmentEmail(
+            {
+              to: email,
+              customerName: name,
+              courseName,
+              course,
+              seats,
+              paymentMethod: isWaitingList ? undefined : paymentMethod,
+              isWaitingList,
+              replyTo: resolveReplyToEmail(settings),
+              ...emailMeta,
+            },
+            db
+          ),
         details: [
           ['Course', courseName],
+          ['Dates', course?.dates],
+          ['Venue', courseWhere(course)],
           ['Seats wanted', String(seats)],
           ['Paying by', isWaitingList ? 'Waiting list — no payment yet' : paymentMethod],
           ['Phone', phone],
@@ -241,6 +294,7 @@ export async function POST(req: NextRequest) {
         db,
         adminTo,
         emailMeta,
+        replyTo: resolveReplyToEmail(settings),
         name,
         email,
         service: serviceInterestedIn,

@@ -8,6 +8,7 @@ import type { Firestore as AdminFirestore } from 'firebase-admin/firestore';
 import { getSiteUrl } from '@/lib/site-url';
 import { formatOrderRef } from '@/lib/order-number';
 import { hasRecipient, isEmailish, primaryRecipient } from '@/lib/email-recipients';
+import type { CourseSnapshot } from '@/lib/types';
 
 /** Either the client Firestore or the Admin Firestore (server routes). */
 type AnyFirestore = Firestore | AdminFirestore;
@@ -91,7 +92,8 @@ interface OrderConfirmationPayload {
   orderDate?: Date | string;
   customerName: string;
   totalAmount: number;
-  items: Array<{ name: string; quantity: number; price: number }>;
+  /** `course` is present on a seat for a training course; see CourseSnapshot. */
+  items: Array<{ name: string; quantity: number; price: number; course?: CourseSnapshot }>;
   shippingInfo?: {
     email: string;
     firstName: string;
@@ -156,6 +158,11 @@ interface StatusUpdatePayload {
 
 interface InquiryPayload {
   to: string | string[];
+  /**
+   * Where a reply to the acknowledgment goes. The `from` address is a sending
+   * identity, not a mailbox anyone reads, so without this a reply bounces.
+   */
+  replyTo?: string;
   customerName: string;
   customerEmail?: string;
   service: string;
@@ -171,6 +178,44 @@ function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string)
   );
+}
+
+type CourseLine = { name: string; quantity: number; course?: CourseSnapshot };
+type BookedCourse = CourseLine & { course: CourseSnapshot };
+
+/** The course seats in an order. Empty for an order of goods. */
+function courseLinesOf(items: CourseLine[]): BookedCourse[] {
+  return items.filter((i): i is BookedCourse => !!i.course);
+}
+
+/**
+ * A boxed summary of each course booked: what, when, where, who and how many.
+ *
+ * This is the part of a course confirmation people come back to — it is where
+ * they check the date and the venue the week before — so it sits at the top of
+ * the email rather than below the invoice table.
+ */
+function courseSummaryHtml(lines: BookedCourse[]): string {
+  const row = (label: string, value?: string) =>
+    value
+      ? `<tr><td style="padding: 4px 16px 4px 0; font-size: 13px; color: #6b7280; width: 96px; vertical-align: top;">${escapeHtml(label)}</td>` +
+        `<td style="padding: 4px 0; font-weight: bold; color: #111;">${escapeHtml(value)}</td></tr>`
+      : '';
+  return lines
+    .map((l) => {
+      const where = [l.course.venue, l.course.location].filter((v) => v && v.trim()).join(', ');
+      return `
+            <div style="background-color: #f4f8f4; border: 1px solid #cfe0cf; border-left: 4px solid #1a3a1a; border-radius: 6px; padding: 16px 20px; margin: 20px 0;">
+              <p style="margin: 0 0 10px 0; font-size: 17px; font-weight: bold; color: #1a3a1a;">${escapeHtml(l.name)}</p>
+              <table style="border-collapse: collapse;">
+                ${row('Dates', l.course.dates)}
+                ${row('Venue', where)}
+                ${row('Presenter', l.course.presenter)}
+                ${row('Seats', String(l.quantity))}
+              </table>
+            </div>`;
+    })
+    .join('');
 }
 
 /**
@@ -208,6 +253,44 @@ export async function sendOrderConfirmationEmail(payload: OrderConfirmationPaylo
     ? new Date(payload.orderDate as any).toLocaleDateString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric' })
     : new Date().toLocaleDateString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric' });
 
+  const courseLines = courseLinesOf(payload.items);
+  const isCourseBooking = courseLines.length > 0;
+  // Only "nothing to post" when every line is a seat; a book in the same order
+  // still needs the address it is being sent to.
+  const allCourse = isCourseBooking && courseLines.length === payload.items.length;
+  const seatCount = courseLines.reduce((n, l) => n + l.quantity, 0);
+  const hasJoiningPack = (payload.extraAttachments?.length ?? 0) > 0;
+
+  const intro = isCourseBooking
+    ? `We've received your payment and your ${seatCount > 1 ? `${seatCount} seats are` : 'seat is'} booked.` +
+      (allCourse ? '' : ' The rest of your order is being prepared for dispatch.')
+    : "We've received your payment. Your order is being prepared for dispatch.";
+
+  // Only claims what this email actually does. The joining instructions are
+  // attached when a guide PDF is set on the course, and otherwise promised by
+  // Frits — never both, and never an attachment that is not there.
+  const nextSteps = isCourseBooking
+    ? `
+            <h3 style="margin: 26px 0 8px 0; font-size: 15px; color: #1a3a1a;">What happens next</h3>
+            <ul style="margin: 0; padding-left: 20px; color: #333;">
+              ${payload.invoiceUrl ? '<li style="margin: 4px 0;">Your VAT invoice is attached to this email.</li>' : ''}
+              <li style="margin: 4px 0;">${
+                hasJoiningPack
+                  ? 'Your joining instructions are attached to this email.'
+                  : 'Frits will send joining instructions &mdash; directions to the venue and what to bring &mdash; before the course.'
+              }</li>
+              <li style="margin: 4px 0;">Questions, or someone else needs to take your seat? Just reply to this email.</li>
+            </ul>`
+    : '';
+
+  const attending = isCourseBooking && payload.attendeeNames
+    ? `
+            <div style="background-color: #f9fafb; border-radius: 6px; padding: 14px 18px; margin: 0 0 20px 0;">
+              <p style="margin: 0 0 6px 0; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #6b7280;">Booked for</p>
+              <div style="white-space: pre-wrap; font-weight: bold;">${escapeHtml(payload.attendeeNames)}</div>
+            </div>`
+    : '';
+
   const addressBlock = payload.shippingInfo ? `
     <p style="margin: 2px 0; font-weight: bold;">${payload.shippingInfo.firstName} ${payload.shippingInfo.lastName}</p>
     ${payload.shippingInfo.phone ? `<p style="margin: 2px 0;">${payload.shippingInfo.phone}</p>` : ''}
@@ -222,14 +305,18 @@ export async function sendOrderConfirmationEmail(payload: OrderConfirmationPaylo
     <p style="margin: 2px 0;">${payload.billingInfo.address}</p>
     <p style="margin: 2px 0;">${payload.billingInfo.city}, ${payload.billingInfo.postalCode}</p>
     <p style="margin: 2px 0;">${payload.billingInfo.country}</p>
-  ` : '<p style="margin:0; color:#94a3b8;">Same as shipping address</p>';
+  ` : `<p style="margin:0; color:#94a3b8;">Same as ${allCourse ? 'invoice' : 'shipping'} address</p>`;
 
   const emailData: any = {
     to: payload.to,
     ...(from && { from }),
     ...(payload.replyTo && { replyTo: payload.replyTo }),
     message: {
-      subject: `Order Confirmation ${orderRef} | ${storeName}`,
+      // A seat on a course is a booking, not a parcel. Orders of goods keep
+      // their existing subject, which tests and inbox filters depend on.
+      subject: isCourseBooking
+        ? `Booking confirmed ${orderRef}: ${courseLines[0].name} | ${storeName}`
+        : `Order Confirmation ${orderRef} | ${storeName}`,
       html: `
         <div style="font-family: sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
           <div style="background-color: #1a3a1a; padding: 30px; text-align: center;">
@@ -237,7 +324,9 @@ export async function sendOrderConfirmationEmail(payload: OrderConfirmationPaylo
           </div>
           <div style="padding: 30px;">
             <p>Hello ${payload.customerName},</p>
-            <p>We've received your payment. Your order is being prepared for dispatch.</p>
+            <p>${intro}</p>
+            ${isCourseBooking ? courseSummaryHtml(courseLines) : ''}
+            ${attending}
 
             <div style="background-color: #f8fafc; border-radius: 6px; padding: 16px 20px; margin: 20px 0; border-left: 4px solid #1a3a1a;">
               <table style="width: 100%; border-collapse: collapse;">
@@ -276,7 +365,7 @@ export async function sendOrderConfirmationEmail(payload: OrderConfirmationPaylo
               <tr>
                 <td style="vertical-align: top; width: 50%; padding-right: 10px;">
                   <div style="background-color: #f9fafb; border-radius: 6px; padding: 14px;">
-                    <p style="margin: 0 0 8px 0; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #6b7280;">Shipping Address</p>
+                    <p style="margin: 0 0 8px 0; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #6b7280;">${allCourse ? 'Invoice Address' : 'Shipping Address'}</p>
                     ${addressBlock}
                   </div>
                 </td>
@@ -289,6 +378,8 @@ export async function sendOrderConfirmationEmail(payload: OrderConfirmationPaylo
               </tr>
             </table>
 
+            ${nextSteps}
+
             <p style="margin-top: 24px; font-size: 14px; color: #64748b;">Regards,<br/><strong>The ${storeName} Team</strong></p>
           </div>
           <div style="background-color: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #eee;">
@@ -296,7 +387,13 @@ export async function sendOrderConfirmationEmail(payload: OrderConfirmationPaylo
           </div>
         </div>
       `,
-      text: `Thank you, ${payload.customerName}. Order ${orderRef} confirmed on ${orderDate}. Total: R${payload.totalAmount.toFixed(2)}.`
+      text: isCourseBooking
+        ? `Thank you, ${payload.customerName}. Booking ${orderRef} is confirmed: ` +
+          courseLines
+            .map((l) => `${l.name}, ${l.course.dates}${l.course.venue ? `, ${l.course.venue}` : ''} (${l.quantity} seat${l.quantity > 1 ? 's' : ''})`)
+            .join('; ') +
+          `. Total paid: R${payload.totalAmount.toFixed(2)}.`
+        : `Thank you, ${payload.customerName}. Order ${orderRef} confirmed on ${orderDate}. Total: R${payload.totalAmount.toFixed(2)}.`
     }
   };
 
@@ -369,6 +466,11 @@ export async function sendAdminOrderNotification(payload: OrderConfirmationPaylo
     ? new Date(payload.orderDate as any).toLocaleDateString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric' })
     : new Date().toLocaleDateString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric' });
 
+  const courseLines = courseLinesOf(payload.items);
+  const isCourseBooking = courseLines.length > 0;
+  const allCourse = isCourseBooking && courseLines.length === payload.items.length;
+  const seatCount = courseLines.reduce((n, l) => n + l.quantity, 0);
+
   const itemsList = payload.items.map(i => `
     <tr>
       <td style="padding: 8px; border-bottom: 1px solid #eee;">${i.name} (x${i.quantity})</td>
@@ -381,13 +483,18 @@ export async function sendAdminOrderNotification(payload: OrderConfirmationPaylo
     ...(from && { from }),
     ...(payload.replyTo && { replyTo: payload.replyTo }),
     message: {
-      subject: `[SALES] New Order ${orderRef} - ${payload.customerName}`,
+      // "[SALES]" stays the prefix either way, so any inbox rule the owners
+      // filter on still catches course bookings.
+      subject: isCourseBooking
+        ? `[SALES] Course booking ${orderRef} - ${payload.customerName}`
+        : `[SALES] New Order ${orderRef} - ${payload.customerName}`,
       html: `
         <div style="font-family: sans-serif; line-height: 1.5; color: #111; max-width: 700px; margin: auto; border: 2px solid #1a3a1a; padding: 40px;">
           <div style="border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 30px;">
-            <h1 style="color: #1a3a1a; margin: 0; font-size: 24px;">New Paid Order Received</h1>
+            <h1 style="color: #1a3a1a; margin: 0; font-size: 24px;">${isCourseBooking ? 'New Course Booking' : 'New Paid Order Received'}</h1>
             <p style="color: #666; margin: 5px 0 0 0;">Order ${orderRef} &bull; ${orderDate}</p>
           </div>
+          ${isCourseBooking ? courseSummaryHtml(courseLines) : ''}
 
           <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
             <tr>
@@ -398,7 +505,7 @@ export async function sendAdminOrderNotification(payload: OrderConfirmationPaylo
                 ${payload.shippingInfo?.phone ? `<p style="margin: 2px 0;">${payload.shippingInfo.phone}</p>` : ''}
               </td>
               <td style="vertical-align: top; width: 50%;">
-                <h3 style="font-size: 12px; text-transform: uppercase; color: #999; margin: 0 0 10px 0; letter-spacing: 1px;">Shipping Address</h3>
+                <h3 style="font-size: 12px; text-transform: uppercase; color: #999; margin: 0 0 10px 0; letter-spacing: 1px;">${allCourse ? 'Invoice Address' : 'Shipping Address'}</h3>
                 ${payload.shippingInfo ? `
                     <p style="margin: 2px 0;">${payload.shippingInfo.address}</p>
                     <p style="margin: 2px 0;">${payload.shippingInfo.city}, ${payload.shippingInfo.postalCode}</p>
@@ -433,7 +540,11 @@ export async function sendAdminOrderNotification(payload: OrderConfirmationPaylo
 
           <div style="border-top: 1px dashed #ccc; padding-top: 20px; font-size: 12px; color: #888;">
             <p>This email serves as an official order notification for <strong>${storeName}</strong>.
-            Payment has been successfully processed via PayFast. Please fulfill this order as soon as possible.</p>
+            Payment has been successfully processed via PayFast. ${
+              isCourseBooking
+                ? `Add the attendee${seatCount > 1 ? 's' : ''} to the course list, and send joining instructions before the course &mdash; the customer has been told to expect them from Frits.`
+                : 'Please fulfill this order as soon as possible.'
+            }</p>
           </div>
         </div>
       `
@@ -455,6 +566,7 @@ export async function sendInquiryAcknowledgmentEmail(payload: InquiryPayload, db
   const emailData: any = {
     to: payload.to,
     ...(from && { from }),
+    ...(payload.replyTo && { replyTo: payload.replyTo }),
     message: {
       subject: `Inquiry Received: ${payload.service} | ${storeName}`,
       html: `
@@ -473,6 +585,104 @@ export async function sendInquiryAcknowledgmentEmail(payload: InquiryPayload, db
         </div>
       `
     }
+  };
+
+  return queueMail(firestore, emailData);
+}
+
+interface CourseReservationPayload {
+  to: string;
+  customerName: string;
+  courseName: string;
+  /** Looked up server-side from the product, never taken from the browser. */
+  course?: CourseSnapshot;
+  seats: number;
+  paymentMethod?: string;
+  isWaitingList: boolean;
+  storeName?: string;
+  fromEmail?: string;
+  replyTo?: string;
+}
+
+/**
+ * Confirms a seat reservation (or a waiting-list place) back to the person who
+ * made it.
+ *
+ * Reservations used to get the generic enquiry acknowledgment, which talked
+ * about "technical assessments and seed quotes" and never repeated back the
+ * course, the dates or how many seats were asked for. Someone reserving three
+ * days away from a farm needs exactly those, plus what happens next and
+ * whether their seat is actually held yet — which it is not until paid, and
+ * says so, matching the booking terms.
+ */
+export async function sendCourseReservationAcknowledgmentEmail(
+  payload: CourseReservationPayload,
+  db?: AnyFirestore
+) {
+  if (!hasRecipient(payload.to)) return;
+  const firestore = db || initializeFirebase().firestore;
+  const storeName = payload.storeName || 'Working on Grass';
+  const from = formatFrom(storeName, payload.fromEmail);
+  const seats = payload.seats;
+  const seatWord = `${seats} seat${seats === 1 ? '' : 's'}`;
+
+  const summary = courseSummaryHtml([
+    {
+      name: payload.courseName,
+      quantity: seats,
+      course: payload.course ?? { dates: 'Dates to be confirmed' },
+    },
+  ]);
+
+  const body = payload.isWaitingList
+    ? `
+            <p>This course is fully booked at the moment, so we've put you on the waiting list for ${escapeHtml(seatWord)}.</p>
+            ${summary}
+            <h3 style="margin: 26px 0 8px 0; font-size: 15px; color: #1a3a1a;">What happens next</h3>
+            <ul style="margin: 0; padding-left: 20px; color: #333;">
+              <li style="margin: 4px 0;">If a seat opens up, Frits will contact you straight away.</li>
+              <li style="margin: 4px 0;">Either way, you'll be among the first to hear when the next course is scheduled.</li>
+              <li style="margin: 4px 0;">Nothing to pay unless a seat is offered to you.</li>
+            </ul>`
+    : `
+            <p>Thank you &mdash; we've received your request for ${escapeHtml(seatWord)}.</p>
+            ${summary}
+            ${payload.paymentMethod ? `<p style="margin: 0 0 4px 0;"><span style="color: #6b7280;">You'd like to pay by:</span> <strong>${escapeHtml(payload.paymentMethod)}</strong></p>` : ''}
+            <h3 style="margin: 26px 0 8px 0; font-size: 15px; color: #1a3a1a;">What happens next</h3>
+            <ul style="margin: 0; padding-left: 20px; color: #333;">
+              <li style="margin: 4px 0;">Frits will email you an invoice, usually within 1&ndash;2 business days.</li>
+              <li style="margin: 4px 0;"><strong>Your seat is confirmed once payment is received</strong> &mdash; seats are limited and go in the order payments arrive.</li>
+              <li style="margin: 4px 0;">Need to change the number of seats or add billing details for the invoice? Just reply to this email.</li>
+            </ul>`;
+
+  const emailData: any = {
+    to: payload.to,
+    ...(from && { from }),
+    ...(payload.replyTo && { replyTo: payload.replyTo }),
+    message: {
+      subject: payload.isWaitingList
+        ? `You're on the waiting list: ${payload.courseName} | ${storeName}`
+        : `Seat request received: ${payload.courseName} | ${storeName}`,
+      html: `
+        <div style="font-family: sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+          <div style="background-color: #1a3a1a; padding: 24px; text-align: center;">
+            <h2 style="color: #ffffff; margin: 0;">${storeName}</h2>
+          </div>
+          <div style="padding: 30px;">
+            <p>Hello ${escapeHtml(payload.customerName)},</p>
+            ${body}
+            <p style="margin-top: 24px; font-size: 14px; color: #64748b;">Regards,<br/><strong>Frits van Oudtshoorn</strong><br/>${storeName}</p>
+          </div>
+          <div style="background-color: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #eee;">
+            ${storeName} &bull; Modimolle, Limpopo, South Africa
+          </div>
+        </div>
+      `,
+      text: payload.isWaitingList
+        ? `Hello ${payload.customerName}. ${payload.courseName} is fully booked; you are on the waiting list for ${seatWord}. Frits will contact you if a seat opens up.`
+        : `Hello ${payload.customerName}. We have received your request for ${seatWord} on ${payload.courseName}` +
+          `${payload.course?.dates ? ` (${payload.course.dates})` : ''}. Frits will email you an invoice; your seat is confirmed once payment is received.`,
+    },
   };
 
   return queueMail(firestore, emailData);
