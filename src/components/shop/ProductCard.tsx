@@ -6,7 +6,7 @@ import { ShoppingCart } from 'lucide-react';
 import { useCart } from '@/context/cart-context';
 import type { Product } from '@/lib/types';
 import { formatRand } from '@/lib/utils';
-import { productPageUrl } from '@/lib/courses';
+import { formatCourseDatesShort, isCourse, productPageUrl } from '@/lib/courses';
 import { getDiscountPercent, getSalePrice } from '@/lib/pricing';
 
 // First plain-text paragraph — skip bullet lines.
@@ -28,6 +28,7 @@ export default function ProductCard({ product }: { product: Product }) {
   const img = product.images?.[0];
   const teaser = getTeaser(product.description);
   const salePrice = getSalePrice(product);
+  const courseDates = isCourse(product) ? formatCourseDatesShort(product.course) : '';
 
   // Keep Add working above the stretched card link.
   const handleAdd = (e: MouseEvent) => {
@@ -53,8 +54,17 @@ export default function ProductCard({ product }: { product: Product }) {
         )}
         {isOutOfStock ? (
           <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
-            Sold out
+            {/* Seats are booked, not sold out — and the course page says "Fully booked". */}
+            {isCourse(product) ? 'Fully booked' : 'Sold out'}
           </span>
+        ) : isCourse(product) ? (
+          /* A three-day course in Modimolle is not a download. The dates are
+             the useful thing to show here anyway. */
+          courseDates ? (
+            <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
+              {courseDates}
+            </span>
+          ) : null
         ) : product.isDigital ? (
           <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
             Digital
@@ -85,17 +95,20 @@ export default function ProductCard({ product }: { product: Product }) {
           <p className="mb-5 line-clamp-3 text-[13px] leading-[1.55] text-body-soft max-[520px]:hidden">{teaser}</p>
         )}
         {/* mt-auto, not flex-grow on the teaser: a stretched line-clamp box shows a cut-off 4th line. */}
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-cream-line pt-4 max-[520px]:pt-2.5">
-          <div className="flex min-w-0 flex-col">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 border-t border-cream-line pt-4 max-[520px]:pt-2.5">
+          {/* shrink-0 + nowrap: the price keeps its full width and never breaks,
+              so when space runs out the button wraps rather than the price
+              disappearing behind it. */}
+          <div className="flex shrink-0 flex-col">
             {salePrice !== null ? (
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="sr-only">Sale price</span>
-                <span className="font-body text-[20px] font-bold leading-none text-sale">{formatRand(salePrice)}</span>
+                <span className="whitespace-nowrap font-body text-[20px] font-bold leading-none text-sale">{formatRand(salePrice)}</span>
                 <span className="sr-only">, regular price</span>
                 <s className="font-body text-[13px] font-medium leading-none text-body-faint">{formatRand(product.price)}</s>
               </span>
             ) : (
-              <span className="font-body text-[20px] font-bold leading-none text-ink">{formatRand(product.price)}</span>
+              <span className="whitespace-nowrap font-body text-[20px] font-bold leading-none text-ink">{formatRand(product.price)}</span>
             )}
             {product.price > 0 && (
               <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-body-faint">Incl. VAT</span>
@@ -108,7 +121,7 @@ export default function ProductCard({ product }: { product: Product }) {
             className="relative z-[1] inline-flex min-h-[44px] items-center gap-1.5 rounded-[3px] bg-forest px-4 py-2.5 font-body text-[13px] font-semibold text-ondark-bright transition-colors hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ShoppingCart className="h-[15px] w-[15px]" strokeWidth={1.8} />
-            {isOutOfStock ? 'Sold out' : 'Add'}
+            {isOutOfStock ? (isCourse(product) ? 'Full' : 'Sold out') : 'Add'}
           </button>
         </div>
       </div>

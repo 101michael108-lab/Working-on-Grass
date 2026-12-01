@@ -114,7 +114,7 @@ export default function CheckoutPage() {
   // Nothing in this cart gets posted anywhere, so asking for a "delivery
   // address" reads as a mistake. The fields stay — a VAT invoice wants an
   // address on it — but they are labelled for what they are actually for.
-  const hasPhysicalItems = cartItems.some((item) => !item.product.isDigital);
+  const hasPhysicalItems = cartItems.some((item) => !item.product.isDigital && !isCourse(item.product));
   const courseSeats = cartItems.reduce(
     (sum, item) => (isCourse(item.product) ? sum + item.quantity : sum),
     0

@@ -3,13 +3,13 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminFirestore, getAdminAuth, hasAdminCredentials } from '@/lib/firebase-admin';
 import { generatePayfastSignature } from '@/lib/payfast-signature';
 import { getPayfastPassphrase, isSandboxMerchantId } from '@/lib/payfast-config';
-import { calculateOrderShipping } from '@/lib/shipping';
-import { isCourse } from '@/lib/courses';
+import { calculateOrderShipping, shippingFieldsOf, type ShippingProduct } from '@/lib/shipping';
+import { courseSnapshotOf, isCourse } from '@/lib/courses';
 import { getUnitPrice } from '@/lib/pricing';
 import { signInvoiceToken } from '@/lib/invoice-token';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { ORDER_NUMBER_START } from '@/lib/order-number';
-import type { Product, SiteSettings } from '@/lib/types';
+import type { CourseSnapshot, Product, SiteSettings } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
     const settings = settingsSnap.exists ? (settingsSnap.data() as SiteSettings) : null;
 
     // 3. Re-price every line from the authoritative products collection + check stock.
-    const lines: Array<{ productId: string; name: string; price: number; quantity: number; shippingFee?: number; isDigital?: boolean; isCourse?: boolean }> = [];
+    const lines: Array<{ productId: string; name: string; price: number; quantity: number; shipping: ShippingProduct; isCourse: boolean; course?: CourseSnapshot }> = [];
     for (const item of items) {
       const snap = await db.collection('products').doc(item.productId).get();
       if (!snap.exists) {
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
-      lines.push({ productId: item.productId, name: p.name, price, quantity: item.quantity, shippingFee: p.shippingFee, isDigital: p.isDigital, isCourse: isCourse(p) });
+      lines.push({ productId: item.productId, name: p.name, price, quantity: item.quantity, shipping: shippingFieldsOf(p), isCourse: isCourse(p), course: courseSnapshotOf(p) });
     }
 
     // Only kept when the order actually contains a seat, so a book order can
@@ -141,7 +141,9 @@ export async function POST(req: NextRequest) {
     const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
     const globalShippingFee = settings?.shippingFee ?? 150;
     const shipping = calculateOrderShipping(
-      lines.map((l) => ({ product: { shippingFee: l.shippingFee, isDigital: l.isDigital } })),
+      // Every field shipping reads, not a hand-picked subset: the subset once
+      // dropped the category and charged delivery on in-person courses.
+      lines.map((l) => ({ product: l.shipping })),
       globalShippingFee
     );
     const total = Math.round((subtotal + shipping) * 100) / 100;
@@ -182,7 +184,13 @@ export async function POST(req: NextRequest) {
       ...(billingInfo ? { billingInfo } : {}),
       ...(attendeeNames ? { attendeeNames } : {}),
       ...(isLive ? {} : { isTest: true }),
-      items: lines.map((l) => ({ productId: l.productId, name: l.name, quantity: l.quantity, price: l.price })),
+      items: lines.map((l) => ({
+        productId: l.productId,
+        name: l.name,
+        quantity: l.quantity,
+        price: l.price,
+        ...(l.course ? { course: l.course } : {}),
+      })),
     });
 
     // 6. Resolve PayFast credentials server-side and build the signed form.

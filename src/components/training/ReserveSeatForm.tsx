@@ -15,9 +15,9 @@ const PAYMENT_METHODS = [
 ];
 
 const labelCls = "flex flex-col gap-1.5";
-const spanCls = "text-[12px] font-semibold text-body-mute";
+const spanCls = "text-[13px] font-semibold text-body-mute";
 const inputCls =
-  "h-[42px] rounded-[3px] border border-line-strong bg-cream px-3 font-body text-[13.5px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest";
+  "h-[42px] rounded-[3px] border border-line-strong bg-cream px-3 font-body text-[13px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest";
 
 /**
  * Captures the buyer who will not pay by card today.
@@ -27,10 +27,13 @@ const inputCls =
  * acknowledgment and the `[NEW LEAD]` alert go out on the existing path.
  */
 export function ReserveSeatForm({
+  courseId,
   courseName,
   isWaitingList = false,
   defaultSeats = 1,
 }: {
+  /** The product id, so the server can read the real dates and venue. */
+  courseId: string;
   courseName: string;
   isWaitingList?: boolean;
   defaultSeats?: number;
@@ -71,6 +74,7 @@ export function ReserveSeatForm({
         name: form.name,
         email: form.email,
         phone: form.phone,
+        courseId,
         courseName,
         seats: form.seats,
         paymentMethod: form.payment,
@@ -80,11 +84,18 @@ export function ReserveSeatForm({
       });
       track("generate_lead", { currency: "ZAR", lead_type: isWaitingList ? "course_waitlist" : "course_reservation" });
       setSent(true);
-    } catch {
+    } catch (err) {
+      // The server distinguishes "try again" from "this will never work";
+      // passing its message through is the difference between the enquirer
+      // retrying and the enquirer emailing Frits.
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Please try again, or email frits@workingongrass.co.za.";
       toast({
         variant: "destructive",
         title: "Could not send your request",
-        description: "Please try again, or email frits@workingongrass.co.za.",
+        description: message,
       });
     } finally {
       setSubmitting(false);
@@ -172,7 +183,7 @@ export function ReserveSeatForm({
           Anything else? <span className="font-normal text-body-faint">(optional)</span>
         </span>
         <textarea
-          className="min-h-[76px] resize-y rounded-[3px] border border-line-strong bg-cream px-3 py-2.5 font-body text-[13.5px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest"
+          className="min-h-[76px] resize-y rounded-[3px] border border-line-strong bg-cream px-3 py-2.5 font-body text-[13px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest"
           value={form.notes}
           onChange={set("notes")}
           placeholder="Billing details for the invoice, dietary requirements, questions…"
@@ -182,7 +193,7 @@ export function ReserveSeatForm({
       <button
         type="submit"
         disabled={submitting}
-        className="mt-1 w-full rounded-[3px] bg-forest py-[13px] text-[14px] font-semibold text-ondark-bright transition-colors hover:bg-forest-dark disabled:opacity-60"
+        className="mt-1 w-full rounded-[3px] bg-forest py-[13px] text-[13px] font-semibold text-ondark-bright transition-colors hover:bg-forest-dark disabled:opacity-60"
       >
         {submitting ? "Sending…" : isWaitingList ? "Add me to the waiting list" : "Request an invoice"}
       </button>

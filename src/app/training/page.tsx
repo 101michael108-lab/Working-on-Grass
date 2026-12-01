@@ -54,7 +54,7 @@ function CourseCard({ course }: { course: Product }) {
                 <span className="block font-mono text-[11px] font-medium uppercase tracking-[0.3em] text-gold">
                   {dateParts.month}
                 </span>
-                <span className="block font-headline text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] text-ondark-bright">
+                <span className="block font-headline text-[39px] font-semibold leading-[1.05] tracking-[-0.02em] text-ondark-bright">
                   {dateParts.days}
                 </span>
                 <span className="block font-mono text-[11px] tracking-[0.22em] text-ondark-soft">
@@ -71,15 +71,15 @@ function CourseCard({ course }: { course: Product }) {
 
         <div className="flex h-full flex-col gap-3 p-[22px]">
         {dates && (
-          <span className="font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-gold-deep">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-gold-deep">
             {dates}
           </span>
         )}
-        <h2 className="m-0 font-headline text-[21px] font-semibold leading-[1.22] tracking-[-0.01em] text-ink">
+        <h2 className="m-0 font-headline text-[20px] font-semibold leading-[1.22] tracking-[-0.01em] text-ink">
           {course.name}
         </h2>
         {course.description && (
-          <p className="m-0 text-[14px] leading-[1.6] text-body-soft">{course.description}</p>
+          <p className="m-0 text-[13px] leading-[1.6] text-body-soft">{course.description}</p>
         )}
 
         <dl className="m-0 mt-auto flex flex-col gap-1 pt-2 text-[13px]">
@@ -102,20 +102,20 @@ function CourseCard({ course }: { course: Product }) {
         </dl>
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-          <span className="font-headline text-[19px] font-semibold text-ink">
+          <span className="font-headline text-[20px] font-semibold text-ink">
             {formatRand(getUnitPrice(course))}
-            <span className="ml-1.5 font-body text-[11.5px] font-normal text-body-faint">
+            <span className="ml-1.5 font-body text-[11px] font-normal text-body-faint">
               per person
             </span>
           </span>
           {salePrice !== null && (
-            <span className="rounded-[3px] border border-sale-border bg-sale-bg px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-sale">
+            <span className="rounded-[3px] border border-sale-border bg-sale-bg px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-sale">
               Early bird
             </span>
           )}
           {seatLabel && (
             <span
-              className={`rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.04em] ${
+              className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.04em] ${
                 isSoldOut
                   ? 'border-line-strong bg-cream-band text-body-mute'
                   : 'border-stock-border bg-stock-bg text-stock'
@@ -126,7 +126,7 @@ function CourseCard({ course }: { course: Product }) {
           )}
         </div>
 
-        <span className="text-[13.5px] font-semibold text-forest">
+        <span className="text-[13px] font-semibold text-forest">
           {isSoldOut ? 'Join the waiting list →' : 'Course details & booking →'}
         </span>
         </div>
@@ -145,8 +145,8 @@ export default async function TrainingPage() {
     <div className="bg-cream">
       <section className="border-b border-line bg-cream-band">
         <Container className="pb-[46px] pt-[52px]">
-          <div className="mb-3.5 font-mono text-[12px] text-gold-deep">Home / Training</div>
-          <h1 className="m-0 font-headline text-[clamp(32px,4vw,50px)] font-medium tracking-[-0.02em] text-ink">
+          <div className="mb-3.5 font-mono text-[13px] text-gold-deep">Home / Training</div>
+          <h1 className="m-0 font-headline text-[clamp(31px,4vw,61px)] font-medium tracking-[-0.02em] text-ink">
             Training Courses
           </h1>
           <p className="mt-4 max-w-[62ch] text-[16px] leading-[1.6] text-body">
@@ -160,16 +160,16 @@ export default async function TrainingPage() {
       <Container className="py-[42px]">
         {upcoming.length === 0 ? (
           <div className="rounded-[4px] border border-line bg-cream-card p-[30px]">
-            <h2 className="m-0 font-headline text-[21px] font-semibold text-ink">
+            <h2 className="m-0 font-headline text-[20px] font-semibold text-ink">
               No courses are scheduled at the moment
             </h2>
-            <p className="mt-2.5 max-w-[56ch] text-[15px] leading-[1.65] text-body">
+            <p className="mt-2.5 max-w-[56ch] text-[16px] leading-[1.65] text-body">
               Dates for the next course are usually announced a few months ahead. Send us your
               details and you will hear about it first.
             </p>
             <Link
               href="/contact"
-              className="mt-5 inline-block rounded-[3px] bg-forest px-6 py-[13px] text-[14px] font-semibold text-ondark-bright no-underline"
+              className="mt-5 inline-block rounded-[3px] bg-forest px-6 py-[13px] text-[13px] font-semibold text-ondark-bright no-underline"
             >
               Tell me about the next course
             </Link>
@@ -187,7 +187,7 @@ export default async function TrainingPage() {
 
         {past.length > 0 && (
           <div className="mt-[46px] border-t border-line pt-[30px]">
-            <h2 className="m-0 mb-3 font-headline text-[19px] font-medium text-ink">
+            <h2 className="m-0 mb-3 font-headline text-[20px] font-medium text-ink">
               Previously presented
             </h2>
             <ul className="m-0 flex list-none flex-col gap-0 p-0">
@@ -195,10 +195,10 @@ export default async function TrainingPage() {
                 <li key={course.id}>
                   <Link
                     href={courseUrl(course)}
-                    className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-[14.5px] text-body-soft no-underline hover:text-forest"
+                    className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-[16px] text-body-soft no-underline hover:text-forest"
                   >
                     <span>{course.name}</span>
-                    <span className="shrink-0 font-mono text-[12px] text-body-faint">
+                    <span className="shrink-0 font-mono text-[13px] text-body-faint">
                       {formatCourseDates(course.course)}
                     </span>
                   </Link>
