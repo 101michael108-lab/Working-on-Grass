@@ -15,9 +15,9 @@ const PAYMENT_METHODS = [
 ];
 
 const labelCls = "flex flex-col gap-1.5";
-const spanCls = "text-[12px] font-semibold text-body-mute";
+const spanCls = "text-[13px] font-semibold text-body-mute";
 const inputCls =
-  "h-[42px] rounded-[3px] border border-line-strong bg-cream px-3 font-body text-[13.5px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest";
+  "h-[42px] rounded-[3px] border border-line-strong bg-cream px-3 font-body text-[13px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest";
 
 /**
  * Captures the buyer who will not pay by card today.
@@ -172,7 +172,7 @@ export function ReserveSeatForm({
           Anything else? <span className="font-normal text-body-faint">(optional)</span>
         </span>
         <textarea
-          className="min-h-[76px] resize-y rounded-[3px] border border-line-strong bg-cream px-3 py-2.5 font-body text-[13.5px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest"
+          className="min-h-[76px] resize-y rounded-[3px] border border-line-strong bg-cream px-3 py-2.5 font-body text-[13px] text-ink outline-none transition-colors placeholder:text-body-faint focus:border-forest"
           value={form.notes}
           onChange={set("notes")}
           placeholder="Billing details for the invoice, dietary requirements, questions…"
@@ -182,7 +182,7 @@ export function ReserveSeatForm({
       <button
         type="submit"
         disabled={submitting}
-        className="mt-1 w-full rounded-[3px] bg-forest py-[13px] text-[14px] font-semibold text-ondark-bright transition-colors hover:bg-forest-dark disabled:opacity-60"
+        className="mt-1 w-full rounded-[3px] bg-forest py-[13px] text-[13px] font-semibold text-ondark-bright transition-colors hover:bg-forest-dark disabled:opacity-60"
       >
         {submitting ? "Sending…" : isWaitingList ? "Add me to the waiting list" : "Request an invoice"}
       </button>

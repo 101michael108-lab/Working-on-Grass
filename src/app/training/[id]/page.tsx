@@ -58,7 +58,7 @@ function Prose({ text }: { text: string }) {
   return (
     <>
       {paragraphs.map((p, i) => (
-        <p key={i} className="m-0 mb-4 font-headline text-[17.5px] leading-[1.72] text-[#33382F]">
+        <p key={i} className="m-0 mb-4 font-headline text-[16px] leading-[1.72] text-[#33382F]">
           {p}
         </p>
       ))}
@@ -68,7 +68,7 @@ function Prose({ text }: { text: string }) {
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="m-0 mb-4 font-headline text-[23px] font-medium tracking-[-0.015em] text-ink">
+    <h2 className="m-0 mb-4 font-headline text-[25px] font-medium tracking-[-0.015em] text-ink">
       {children}
     </h2>
   );
@@ -100,10 +100,10 @@ function AtAGlance({ course }: { course: NonNullable<Product['course']> }) {
           >
             <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-gold-deep" strokeWidth={1.6} />
             <div className="min-w-0">
-              <span className="block font-mono text-[10.5px] uppercase tracking-[0.12em] text-body-faint">
+              <span className="block font-mono text-[11px] uppercase tracking-[0.12em] text-body-faint">
                 {label}
               </span>
-              <span className="mt-1 block text-[14.5px] font-semibold leading-[1.45] text-ink">
+              <span className="mt-1 block text-[16px] font-semibold leading-[1.45] text-ink">
                 {value}
               </span>
             </div>
@@ -118,10 +118,10 @@ function List({ title, items, tone }: { title: string; items: string[]; tone: 'i
   if (!items.length) return null;
   return (
     <div>
-      <h3 className="m-0 mb-2.5 font-headline text-[17px] font-semibold text-ink">{title}</h3>
+      <h3 className="m-0 mb-2.5 font-headline text-[16px] font-semibold text-ink">{title}</h3>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
-          <li key={item} className="grid grid-cols-[16px_1fr] items-start gap-2.5 text-[14.5px] leading-[1.55] text-body">
+          <li key={item} className="grid grid-cols-[16px_1fr] items-start gap-2.5 text-[16px] leading-[1.55] text-body">
             <span
               aria-hidden
               className={
@@ -156,17 +156,17 @@ export default async function CoursePage({ params }: Props) {
     return (
       <div className="bg-cream">
         <Container className="py-[72px]">
-          <h1 className="m-0 font-headline text-[30px] font-medium text-ink">
+          <h1 className="m-0 font-headline text-[31px] font-medium text-ink">
             Course details are temporarily unavailable
           </h1>
-          <p className="mt-3 max-w-[52ch] text-[15px] leading-[1.65] text-body">
+          <p className="mt-3 max-w-[52ch] text-[16px] leading-[1.65] text-body">
             We could not load this page just now. Please try again in a moment, or email{' '}
             <a href="mailto:frits@workingongrass.co.za" className="text-forest">
               frits@workingongrass.co.za
             </a>{' '}
             and we will book your seat by hand.
           </p>
-          <Link href="/training" className="mt-6 inline-block text-[14px] font-semibold text-forest">
+          <Link href="/training" className="mt-6 inline-block text-[13px] font-semibold text-forest">
             ← All courses
           </Link>
         </Container>
@@ -286,7 +286,7 @@ export default async function CoursePage({ params }: Props) {
           />
           <Container className="relative py-[clamp(44px,6vw,76px)]">
             <div className="max-w-[640px]">
-              <div className="mb-4 font-mono text-[11.5px] text-ondark-sage">
+              <div className="mb-4 font-mono text-[11px] text-ondark-sage">
                 <Link href="/" className="text-ondark-sage no-underline hover:text-white">
                   Home
                 </Link>{' '}
@@ -300,12 +300,12 @@ export default async function CoursePage({ params }: Props) {
                 Field course
               </span>
 
-              <h1 className="m-0 mt-3 font-headline text-[clamp(30px,4.6vw,52px)] font-medium leading-[1.08] tracking-[-0.025em] text-ondark-bright">
+              <h1 className="m-0 mt-3 font-headline text-[clamp(31px,4.6vw,61px)] font-medium leading-[1.08] tracking-[-0.025em] text-ondark-bright">
                 {product.name}
               </h1>
 
               {dates && (
-                <p className="m-0 mt-5 font-headline text-[clamp(19px,2.2vw,25px)] font-medium text-gold">
+                <p className="m-0 mt-5 font-headline text-[clamp(20px,2.2vw,25px)] font-medium text-gold">
                   {dates}
                 </p>
               )}
@@ -317,12 +317,12 @@ export default async function CoursePage({ params }: Props) {
               )}
 
               {finished ? (
-                <p className="mt-6 inline-flex items-center rounded-full border border-[rgba(237,239,232,0.3)] px-3.5 py-1 font-mono text-[11.5px] font-semibold tracking-[0.04em] text-ondark-soft">
+                <p className="mt-6 inline-flex items-center rounded-full border border-[rgba(237,239,232,0.3)] px-3.5 py-1 font-mono text-[11px] font-semibold tracking-[0.04em] text-ondark-soft">
                   This course has run
                 </p>
               ) : (
                 seatLabel && (
-                  <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-[rgba(217,178,90,0.5)] bg-[rgba(217,178,90,0.14)] px-3.5 py-1 font-mono text-[11.5px] font-semibold tracking-[0.04em] text-gold">
+                  <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-[rgba(217,178,90,0.5)] bg-[rgba(217,178,90,0.14)] px-3.5 py-1 font-mono text-[11px] font-semibold tracking-[0.04em] text-gold">
                     {!isSoldOut && <span className="block h-1.5 w-1.5 rounded-full bg-gold" />}
                     {seatLabel}
                   </p>
@@ -357,11 +357,11 @@ export default async function CoursePage({ params }: Props) {
                         {String(i + 1).padStart(2, '0')}
                       </span>
                       <div className="min-w-0">
-                        <h3 className="m-0 font-headline text-[17.5px] font-semibold leading-[1.35] text-ink">
+                        <h3 className="m-0 font-headline text-[16px] font-semibold leading-[1.35] text-ink">
                           {item.title}
                         </h3>
                         {item.detail && (
-                          <p className="m-0 mt-1.5 text-[14.5px] leading-[1.6] text-body">
+                          <p className="m-0 mt-1.5 text-[16px] leading-[1.6] text-body">
                             {item.detail}
                           </p>
                         )}
@@ -402,16 +402,16 @@ export default async function CoursePage({ params }: Props) {
 
             {finished ? (
               <aside className="self-start rounded-[3px] border border-line-strong bg-cream-card p-[18px]">
-                <h2 className="m-0 font-headline text-[18px] font-semibold text-ink">
+                <h2 className="m-0 font-headline text-[20px] font-semibold text-ink">
                   This course has already run
                 </h2>
-                <p className="mt-2 text-[13.5px] leading-[1.6] text-body-soft">
+                <p className="mt-2 text-[13px] leading-[1.6] text-body-soft">
                   Let us know you are interested and you will hear first when the next one is
                   scheduled.
                 </p>
                 <Link
                   href="/contact"
-                  className="mt-4 block rounded-[3px] bg-forest py-[13px] text-center text-[14px] font-semibold text-ondark-bright no-underline"
+                  className="mt-4 block rounded-[3px] bg-forest py-[13px] text-center text-[13px] font-semibold text-ondark-bright no-underline"
                 >
                   Tell me about the next course
                 </Link>
@@ -441,10 +441,10 @@ export default async function CoursePage({ params }: Props) {
                 <span className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-gold">
                   Your presenter
                 </span>
-                <h2 className="m-0 mt-3 font-headline text-[clamp(23px,2.6vw,30px)] font-medium tracking-[-0.015em] text-ondark-bright">
+                <h2 className="m-0 mt-3 font-headline text-[clamp(25px,2.6vw,31px)] font-medium tracking-[-0.015em] text-ondark-bright">
                   {course.presenter}
                 </h2>
-                <p className="m-0 mt-3.5 max-w-[58ch] text-[15.5px] leading-[1.7] text-ondark-soft">
+                <p className="m-0 mt-3.5 max-w-[58ch] text-[16px] leading-[1.7] text-ondark-soft">
                   For three decades Frits has worked across the grasslands and savannas of Southern
                   Africa, conducting veld assessments, grazing-capacity studies and rehabilitation
                   projects. He holds a Master&rsquo;s in Nature Conservation and wrote the{' '}
@@ -453,7 +453,7 @@ export default async function CoursePage({ params }: Props) {
                 </p>
                 <Link
                   href="/about"
-                  className="mt-4 inline-block border-b border-[rgba(217,178,90,0.5)] pb-0.5 text-[13.5px] font-semibold text-gold no-underline hover:border-gold"
+                  className="mt-4 inline-block border-b border-[rgba(217,178,90,0.5)] pb-0.5 text-[13px] font-semibold text-gold no-underline hover:border-gold"
                 >
                   More about Frits →
                 </Link>
@@ -465,7 +465,7 @@ export default async function CoursePage({ params }: Props) {
         {otherCourses.length > 0 && (
           <section className="border-t border-line">
             <Container className="py-[38px]">
-              <h2 className="m-0 mb-4 font-headline text-[21px] font-medium text-ink">
+              <h2 className="m-0 mb-4 font-headline text-[20px] font-medium text-ink">
                 Other upcoming courses
               </h2>
               <ul className="m-0 flex list-none flex-col gap-0 p-0">
@@ -473,10 +473,10 @@ export default async function CoursePage({ params }: Props) {
                   <li key={c.id}>
                     <Link
                       href={courseUrl(c)}
-                      className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-[15px] font-semibold text-ink no-underline hover:text-forest"
+                      className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-[16px] font-semibold text-ink no-underline hover:text-forest"
                     >
                       <span>{c.name}</span>
-                      <span className="shrink-0 font-mono text-[12px] font-normal text-body-faint">
+                      <span className="shrink-0 font-mono text-[13px] font-normal text-body-faint">
                         {formatCourseDates(c.course)}
                       </span>
                     </Link>

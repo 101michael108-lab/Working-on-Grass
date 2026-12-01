@@ -15,7 +15,9 @@ import { slugify } from '@/lib/utils';
 /** The category that puts a product in the training section of the catalogue. */
 export const TRAINING_CATEGORY = 'Training';
 
-type CourseLike = Pick<Product, 'category' | 'course'>;
+/** Both optional: callers include cart lines and shipping rows, which carry
+ *  only the fields they need. */
+type CourseLike = Partial<Pick<Product, 'category' | 'course'>>;
 
 /**
  * True for anything that is a course booking rather than goods.

@@ -6,7 +6,7 @@ import { ShoppingCart } from 'lucide-react';
 import { useCart } from '@/context/cart-context';
 import type { Product } from '@/lib/types';
 import { formatRand } from '@/lib/utils';
-import { productPageUrl } from '@/lib/courses';
+import { formatCourseDatesShort, isCourse, productPageUrl } from '@/lib/courses';
 import { getDiscountPercent, getSalePrice } from '@/lib/pricing';
 
 // First plain-text paragraph — skip bullet lines.
@@ -28,6 +28,7 @@ export default function ProductCard({ product }: { product: Product }) {
   const img = product.images?.[0];
   const teaser = getTeaser(product.description);
   const salePrice = getSalePrice(product);
+  const courseDates = isCourse(product) ? formatCourseDatesShort(product.course) : '';
 
   // Keep Add working above the stretched card link.
   const handleAdd = (e: MouseEvent) => {
@@ -55,6 +56,14 @@ export default function ProductCard({ product }: { product: Product }) {
           <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
             Sold out
           </span>
+        ) : isCourse(product) ? (
+          /* A three-day course in Modimolle is not a download. The dates are
+             the useful thing to show here anyway. */
+          courseDates ? (
+            <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
+              {courseDates}
+            </span>
+          ) : null
         ) : product.isDigital ? (
           <span className="absolute right-3 top-3 z-[1] rounded-[2px] border border-gold-border bg-gold-bg px-2 py-[3px] font-body text-[11px] font-bold uppercase tracking-[0.08em] text-gold-text">
             Digital

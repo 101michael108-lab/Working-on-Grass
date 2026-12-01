@@ -69,3 +69,32 @@ describe('shipping', () => {
     ).toBe(false);
   });
 });
+
+describe('courses are never shipped', () => {
+  // The course product carried isDigital=true purely to suppress delivery,
+  // which surfaced as a "Digital" badge on a three-day in-person course.
+  // Being a course is now enough on its own.
+  const course = { category: 'Training', isDigital: false } as const;
+
+  it('charges no delivery on a course even with isDigital off', () => {
+    expect(getProductShippingFee(course, 150)).toBe(0);
+  });
+
+  it('ignores a shipping override set on a course', () => {
+    expect(getProductShippingFee({ ...course, shippingFee: 300 }, 150)).toBe(0);
+  });
+
+  it('charges nothing for a cart holding only a course', () => {
+    expect(calculateOrderShipping([{ product: course }], 150)).toBe(0);
+  });
+
+  it('still charges the physical item when a course shares the cart', () => {
+    expect(
+      calculateOrderShipping([{ product: course }, { product: { isDigital: false } }], 150)
+    ).toBe(150);
+  });
+
+  it('does not count a course as a custom shipping rate', () => {
+    expect(cartUsesProductShippingOverride([{ product: course }], 150)).toBe(false);
+  });
+});
