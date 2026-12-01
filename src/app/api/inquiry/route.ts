@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { getAdminFirestore } from '@/lib/firebase-admin';
+import { getAdminFirestore, hasAdminCredentials } from '@/lib/firebase-admin';
 import {
   sendInquiryAcknowledgmentEmail,
   sendAdminInquiryNotification,
@@ -97,6 +97,23 @@ export async function POST(req: NextRequest) {
   const name = str(entry.name, 200);
   if (!name) {
     return NextResponse.json({ error: 'Name is required' }, { status: 400 });
+  }
+
+  // Say so plainly when the server has no Admin SDK credentials, the way
+  // /api/checkout/create-order already does. Without this the route falls
+  // through to an uncredentialed Firestore write, throws, and answers every
+  // enquiry with "Could not submit your enquiry. Please try again" — which
+  // sends the enquirer round a loop that cannot succeed and tells whoever is
+  // debugging it nothing.
+  if (!hasAdminCredentials()) {
+    console.error('Inquiry API: no Admin SDK credentials; cannot record the lead.');
+    return NextResponse.json(
+      {
+        error: 'Enquiries are temporarily unavailable. Please email frits@workingongrass.co.za.',
+        reason: 'not_configured',
+      },
+      { status: 503 }
+    );
   }
 
   try {

@@ -80,11 +80,18 @@ export function ReserveSeatForm({
       });
       track("generate_lead", { currency: "ZAR", lead_type: isWaitingList ? "course_waitlist" : "course_reservation" });
       setSent(true);
-    } catch {
+    } catch (err) {
+      // The server distinguishes "try again" from "this will never work";
+      // passing its message through is the difference between the enquirer
+      // retrying and the enquirer emailing Frits.
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Please try again, or email frits@workingongrass.co.za.";
       toast({
         variant: "destructive",
         title: "Could not send your request",
-        description: "Please try again, or email frits@workingongrass.co.za.",
+        description: message,
       });
     } finally {
       setSubmitting(false);
