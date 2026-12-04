@@ -139,6 +139,11 @@ interface OrderConfirmationPayload {
    */
   extraAttachments?: Array<{ filename: string; path: string }>;
   /**
+   * Owner alert only: whether the customer's copy carried the course
+   * information PDF, so the owners are not told to send what already went.
+   */
+  joiningPackAttached?: boolean;
+  /**
    * Who is attending, when the order contains course seats. Internal only —
    * the buyer already knows who they booked for.
    */
@@ -542,7 +547,9 @@ export async function sendAdminOrderNotification(payload: OrderConfirmationPaylo
             <p>This email serves as an official order notification for <strong>${storeName}</strong>.
             Payment has been successfully processed via PayFast. ${
               isCourseBooking
-                ? `Add the attendee${seatCount > 1 ? 's' : ''} to the course list, and send joining instructions before the course &mdash; the customer has been told to expect them from Frits.`
+                ? payload.joiningPackAttached
+                  ? `Add the attendee${seatCount > 1 ? 's' : ''} to the course list. The customer has been sent the course information PDF (programme, what to bring, directions) with their confirmation.`
+                  : `Add the attendee${seatCount > 1 ? 's' : ''} to the course list, and send joining instructions before the course &mdash; the customer has been told to expect them from Frits.`
                 : 'Please fulfill this order as soon as possible.'
             }</p>
           </div>

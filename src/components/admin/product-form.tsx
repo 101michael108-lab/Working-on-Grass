@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { cn, formatRand } from '@/lib/utils';
 import { getDiscountPercent, getSalePrice } from '@/lib/pricing';
-import { TRAINING_CATEGORY, isCourse, parseLines } from '@/lib/courses';
+import { TRAINING_CATEGORY, formatSessions, isCourse, parseLines, parseSessions } from '@/lib/courses';
 
 // ─── Zod Schema ────────────────────────────────────────────────────────────────
 
@@ -92,7 +92,11 @@ const formSchema = z.object({
   courseProgramme: z.array(z.object({
     title: z.string().min(1),
     detail: z.string().optional(),
+    // One session per line, "08:30 Registration"; parsed on save.
+    sessions: z.string().optional(),
   })).optional(),
+  courseWhatToBring: z.string().optional(),
+  courseMapUrl: z.union([z.literal(''), z.string().url('Paste the full link, starting with https://')]).optional(),
 }).refine(
   (v) => !(v.courseEndDate && v.courseStartDate) || v.courseEndDate >= v.courseStartDate,
   { path: ['courseEndDate'], message: 'The last day cannot be before the first day' }
@@ -256,7 +260,13 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
       courseCertificate: product?.course?.certificate ?? "",
       courseIncluded: (product?.course?.included ?? []).join("\n"),
       courseExcluded: (product?.course?.excluded ?? []).join("\n"),
-      courseProgramme: product?.course?.programme ?? [],
+      courseProgramme: (product?.course?.programme ?? []).map((row) => ({
+        title: row.title,
+        detail: row.detail ?? "",
+        sessions: formatSessions(row.sessions),
+      })),
+      courseWhatToBring: (product?.course?.whatToBring ?? []).join("\n"),
+      courseMapUrl: product?.course?.mapUrl ?? "",
     },
   });
 
@@ -281,6 +291,7 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
       salePrice: salePriceInput,
       courseStartDate, courseEndDate, courseDateLabel, courseVenue, courseLocation,
       coursePresenter, courseCertificate, courseIncluded, courseExcluded, courseProgramme,
+      courseWhatToBring, courseMapUrl,
       ...rest
     } = values;
     const productData: Record<string, unknown> = {
@@ -307,10 +318,23 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
       if (included.length) course.included = included;
       if (excluded.length) course.excluded = excluded;
       const programme = (courseProgramme ?? [])
-        .map((row) => ({ title: row.title.trim(), detail: (row.detail ?? '').trim() }))
+        .map((row) => ({
+          title: row.title.trim(),
+          detail: (row.detail ?? '').trim(),
+          sessions: parseSessions(row.sessions),
+        }))
         .filter((row) => row.title)
-        .map((row) => (row.detail ? row : { title: row.title }));
+        // No empty values: Firestore stores them, and the page would then
+        // render an empty timetable.
+        .map(({ title, detail, sessions }) => ({
+          title,
+          ...(detail ? { detail } : {}),
+          ...(sessions.length ? { sessions } : {}),
+        }));
       if (programme.length) course.programme = programme;
+      const whatToBring = parseLines(courseWhatToBring);
+      if (whatToBring.length) course.whatToBring = whatToBring;
+      if (courseMapUrl?.trim()) course.mapUrl = courseMapUrl.trim();
       productData.course = course;
     } else if (product) {
       productData.course = deleteField();
@@ -619,6 +643,15 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
                   )} />
                 </div>
 
+                <FormField name="courseMapUrl" control={form.control} render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Map link <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                    <FormControl><Input placeholder="https://maps.app.goo.gl/…" {...field} /></FormControl>
+                    <p className="text-xs text-muted-foreground">Shown as &ldquo;Directions on Google Maps&rdquo; under the venue.</p>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
                 <FormField name="coursePresenter" control={form.control} render={({ field }) => (
                   <FormItem>
                     <FormLabel>Presenter</FormLabel>
@@ -660,13 +693,24 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
                   question a multi-day course gets asked most, and an unanswered one costs bookings.
                 </p>
 
+                <FormField name="courseWhatToBring" control={form.control} render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>What to bring <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+                    <FormControl>
+                      <Textarea rows={5} placeholder={"One per line, e.g.\nWater bottle\nSmall magnifying glass (loupe)\nSun and rain protection"} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
                 <div className="space-y-3 border-t pt-4">
                   <div>
                     <FormLabel>What the course covers</FormLabel>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Shown as a numbered outline. Use it as a day-by-day timetable
-                      (&ldquo;Day 1 &mdash; Sweetveld&rdquo;) or as a list of themes. This is the
-                      section that makes the page read as a course rather than a product.
+                      Shown as a numbered outline: one item per day, or one per theme. Give a
+                      day a timetable (one session per line, &ldquo;08:30 Registration&rdquo;)
+                      and the page shows it as a daily programme. This is the section that
+                      makes the page read as a course rather than a product.
                     </p>
                   </div>
 
@@ -694,7 +738,24 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
                           render={({ field }) => (
                             <FormItem>
                               <FormControl>
-                                <Textarea rows={2} placeholder="What happens (optional)" {...field} />
+                                <Textarea rows={2} placeholder="One-line summary (optional)" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          name={`courseProgramme.${index}.sessions`}
+                          control={form.control}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormControl>
+                                <Textarea
+                                  rows={4}
+                                  className="font-mono text-xs"
+                                  placeholder={"Timetable (optional), one session per line:\n08:30 Registration\n09:00 Introduction to grasses"}
+                                  {...field}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -717,7 +778,7 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => appendProgramme({ title: '', detail: '' })}
+                    onClick={() => appendProgramme({ title: '', detail: '', sessions: '' })}
                   >
                     <PlusCircle className="mr-2 h-4 w-4" />
                     Add an item
@@ -785,7 +846,11 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
           <Card>
             <CardContent className="pt-5 space-y-3">
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Digital Guide <span className="font-normal normal-case tracking-normal">(PDF emailed to the buyer after purchase)</span>
+                {showCourseFields ? (
+                  <>Course information <span className="font-normal normal-case tracking-normal">(PDF: downloadable on the course page and attached to every booking confirmation)</span></>
+                ) : (
+                  <>Digital Guide <span className="font-normal normal-case tracking-normal">(PDF emailed to the buyer after purchase)</span></>
+                )}
               </p>
 
               {guideUrl ? (

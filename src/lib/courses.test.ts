@@ -7,7 +7,9 @@ import {
   hasCourseFinished,
   isCourse,
   parseCourseDate,
+  formatSessions,
   parseLines,
+  parseSessions,
   productPageUrl,
   seatAvailability,
   upcomingCourses,
@@ -200,6 +202,38 @@ describe('parseLines', () => {
   it('returns nothing for a blank field', () => {
     expect(parseLines('')).toEqual([]);
     expect(parseLines(undefined)).toEqual([]);
+  });
+});
+
+describe('parseSessions', () => {
+  it('reads the time formats people actually type', () => {
+    expect(
+      parseSessions('8:30 Registration\n09h00 - Welcome\n11.00 Tea break\n13:00: Lunch')
+    ).toEqual([
+      { time: '08:30', activity: 'Registration' },
+      { time: '09:00', activity: 'Welcome' },
+      { time: '11:00', activity: 'Tea break' },
+      { time: '13:00', activity: 'Lunch' },
+    ]);
+  });
+
+  it('folds a line without a time into the session above it', () => {
+    expect(parseSessions('08:30 Registration\ncoffee, tea and rusks\n09:00 Welcome')).toEqual([
+      { time: '08:30', activity: 'Registration coffee, tea and rusks' },
+      { time: '09:00', activity: 'Welcome' },
+    ]);
+  });
+
+  it('does not invent a time from a number that is not one', () => {
+    expect(parseSessions('25:00 Never\n9:75 Nor this')).toEqual([]);
+  });
+
+  it('round-trips through the admin textarea', () => {
+    const sessions = [
+      { time: '08:00', activity: 'Recap of the previous day' },
+      { time: '16:30', activity: 'Course closure' },
+    ];
+    expect(parseSessions(formatSessions(sessions))).toEqual(sessions);
   });
 });
 
