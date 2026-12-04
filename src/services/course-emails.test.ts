@@ -127,6 +127,15 @@ describe('booking alert to the owners', () => {
     expect(mail.message.html).toContain('Add the attendees to the course list');
     expect(mail.message.html).not.toContain('fulfill this order');
   });
+
+  it('asks the owners to send joining instructions only when none went out', async () => {
+    const without = (await bookCourse()).bySubject('[SALES]')!.message.html;
+    expect(without).toContain('send joining instructions before the course');
+
+    const withPack = (await bookCourse({ guide: true })).bySubject('[SALES]')!.message.html;
+    expect(withPack).toContain('has been sent the course information PDF');
+    expect(withPack).not.toContain('send joining instructions');
+  });
 });
 
 describe('reservation acknowledgment to the person reserving', () => {

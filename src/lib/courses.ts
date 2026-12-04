@@ -211,6 +211,37 @@ export function productPageUrl(product: Product): string {
   return `/shop/${slugify(product.name)}--${product.id}`;
 }
 
+/**
+ * Read a timetable typed one session per line, e.g. "08:30 Registration".
+ *
+ * Accepts 8:30, 08:30, 08h30 and 8.30, with or without a dash after the time,
+ * and writes the time back as HH:MM so a column of them lines up. A line with
+ * no leading time is folded into the session before it, so a wrapped line in
+ * the admin form does not become a session with no time.
+ */
+export function parseSessions(
+  value: string | undefined | null
+): Array<{ time: string; activity: string }> {
+  const sessions: Array<{ time: string; activity: string }> = [];
+  for (const raw of parseLines(value)) {
+    const m = raw.match(/^(\d{1,2})\s*[:h.]\s*(\d{2})\s*[-–—:]?\s*(.+)$/i);
+    if (m && Number(m[1]) < 24 && Number(m[2]) < 60) {
+      sessions.push({ time: `${m[1].padStart(2, '0')}:${m[2]}`, activity: m[3].trim() });
+    } else if (sessions.length) {
+      const last = sessions[sessions.length - 1];
+      last.activity = `${last.activity} ${raw}`;
+    }
+  }
+  return sessions;
+}
+
+/** The inverse of `parseSessions`, for putting a timetable back in a textarea. */
+export function formatSessions(
+  sessions: Array<{ time: string; activity: string }> | undefined | null
+): string {
+  return (sessions ?? []).map((s) => `${s.time} ${s.activity}`).join('\n');
+}
+
 /** Split a newline- or comma-separated admin field into clean list items. */
 export function parseLines(value: string | undefined | null): string[] {
   if (typeof value !== 'string') return [];

@@ -17,6 +17,9 @@ export function WhatsAppButton() {
     pathname?.startsWith("/checkout") ||
     // Product pages have inline WhatsApp CTAs already — avoid doubling up and covering the sticky bar
     (pathname?.startsWith("/shop/")) ||
+    // Course pages pin a booking bar to the bottom of a phone screen, where
+    // this button would sit on top of it.
+    (pathname?.startsWith("/training/")) ||
     PAGES_WITH_INLINE_CTA.includes(pathname ?? "");
 
   if (hidden) return null;

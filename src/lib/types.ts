@@ -64,7 +64,24 @@ export type CourseDetails = {
    * to know what those three days hold. Free-form so it can be a day-by-day
    * timetable or a list of themes.
    */
-  programme?: Array<{ title: string; detail?: string }>;
+  programme?: Array<CourseProgrammeItem>;
+  /** What attendees should bring, one item per line. */
+  whatToBring?: string[];
+  /** A Google Maps (or similar) link to the venue. */
+  mapUrl?: string;
+};
+
+/**
+ * One block of the programme: usually a day.
+ *
+ * `sessions` is the timed timetable for that block. `detail` is a one-line
+ * summary of it; older pages that predate the timetable show `detail` alone,
+ * so it is worth keeping even when `sessions` is filled in.
+ */
+export type CourseProgrammeItem = {
+  title: string;
+  detail?: string;
+  sessions?: Array<{ time: string; activity: string }>;
 };
 
 export type Product = {
@@ -90,7 +107,12 @@ export type Product = {
   sku?: string;
   brand?: string;
 
-  /** Optional PDF guide emailed to the customer when this product is purchased. */
+  /**
+   * Optional PDF guide emailed to the customer when this product is purchased.
+   * On a course it is the course information pack: attached to the booking
+   * confirmation and also offered as a public download on the course page.
+   * On anything else it is the thing being paid for, so it is never linked.
+   */
   guideUrl?: string;
   /** Display filename for the attached guide (e.g. "Grazing-Guide.pdf"). */
   guideName?: string;

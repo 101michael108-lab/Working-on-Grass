@@ -194,6 +194,7 @@ export async function ensureOrderNotifications(opts: {
           to: adminRecipients,
           ...(customerTo ? { replyTo: customerTo } : {}),
           ...(attendeeNames ? { attendeeNames } : {}),
+          joiningPackAttached: (opts.extraAttachments?.length ?? 0) > 0,
         },
         db
       )
